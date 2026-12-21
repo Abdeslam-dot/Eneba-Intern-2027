@@ -84,3 +84,40 @@ Each block returns `{ data: [...], meta: { key, title } }`. The number of items 
 
 ## Search algorithm
 See `backend/app/Services/SearchService.php` and DECISIONS.md D14.
+
+## Authentication (Phase 4)
+
+Laravel Sanctum **API tokens**. Send `Authorization: Bearer <token>` on protected routes. Tokens expire after 7 days (`SANCTUM_EXPIRATION_MINUTES`).
+
+| Endpoint | Auth | Body | Success |
+|---|---|---|---|
+| `POST /register` | – | `name, email, password, password_confirmation` | **201** `{data: {user: {id,name,email}, token}}` |
+| `POST /login` | – | `email, password` | **200** same shape |
+| `POST /logout` | ✔ | – | **204**; the token used is revoked |
+| `GET /user` | ✔ | – | `{data: {id,name,email}}` |
+
+- Passwords need at least 8 characters, including letters and numbers. They're stored hashed (bcrypt).
+- Wrong email or password → **422** with the same generic message either way (`errors.email`).
+- Login and register are limited to **5 attempts per minute per email + IP** → **429**.
+- Missing, invalid, expired or revoked token → **401** `{"message": "Unauthenticated."}`.
+
+## Cart (Phase 4) — all routes need a token
+
+| Endpoint | Body | Notes |
+|---|---|---|
+| `GET /cart` | – | The user's cart (created on first use) |
+| `POST /cart/items` | `offer_id, quantity? (1–10)` | **201**; adding the same offer again increases its quantity. **A `price` field is ignored.** |
+| `PATCH /cart/items/{id}` | `quantity (1–10)` | Another user's item id → **404** |
+| `DELETE /cart/items/{id}` | – | Another user's item id → **404** |
+
+Every response is the full, recalculated cart:
+```json
+{"data": {
+  "items": [{"id": 1, "quantity": 3,
+    "product": {"slug": "...", "title": "Elden Ring", "image_url": "...", "platform": {...}, "region": {...}},
+    "offer": {"id": 1, "seller": {"name": "PixelVault", "slug": "pixelvault"}, "unit_price": "34.79", "currency": "EUR"},
+    "stock": 4, "max_quantity": 4, "line_total": "104.37", "issue": null}],
+  "summary": {"items_count": 3, "subtotal": "104.37", "currency": "EUR", "can_checkout": true}}}
+```
+- `issue` is `inactive` (offer paused), `sold_out`, `low_stock` (fewer keys than the quantity) or `null`. Lines with an issue aren't counted in the `subtotal`, and they set `can_checkout` to `false`.
+- Business-rule errors return **422**: "This offer is no longer available.", "This offer is sold out.", "Only N keys left for this offer.", or the per-order maximum of 10.

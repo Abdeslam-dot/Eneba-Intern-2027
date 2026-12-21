@@ -1,17 +1,17 @@
-import { render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { makeDetails, makeOffer, mockApi } from '../test/fixtures'
+import { demoUser, makeCart, makeDetails, makeOffer, mockApi } from '../test/fixtures'
+import { renderApp } from '../test/renderApp'
 import { ProductPage } from './ProductPage'
 
-function renderAt(slug: string) {
-  render(
-    <MemoryRouter initialEntries={[`/product/${slug}`]}>
-      <Routes>
-        <Route path="/product/:slug" element={<ProductPage />} />
-      </Routes>
-    </MemoryRouter>,
-  )
+function renderAt(slug: string, signedIn = false) {
+  renderApp({ signedIn, initialEntry: `/product/${slug}`, routes: { '/product/:slug': <ProductPage /> } })
+}
+
+const catalogRoutes = {
+  '/products/elden-ring-steam-global': { data: makeDetails() },
+  '/products/elden-ring-steam-global/offers': { data: [makeOffer({ id: 7 })] },
 }
 
 describe('ProductPage', () => {
@@ -67,5 +67,51 @@ describe('ProductPage', () => {
     screen.getByRole('button', { name: 'Try again' }).click()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Elden Ring' })).toBeInTheDocument()
+  })
+
+  it('sends guests to sign in, remembering the offer they chose', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockApi(catalogRoutes).fetchMock))
+    renderAt('elden-ring-steam-global')
+
+    await userEvent.click(await screen.findByRole('button', { name: /Add PixelVault offer to cart/ }))
+
+    expect(screen.getByTestId('url')).toHaveTextContent('/login')
+  })
+
+  it('adds the offer to the cart for signed-in users', async () => {
+    const api = mockApi({
+      ...catalogRoutes,
+      '/user': { data: demoUser },
+      'GET /cart': { data: makeCart() },
+      'POST /cart/items': { status: 201, body: { data: makeCart([{}]) } },
+    })
+    vi.stubGlobal('fetch', vi.fn(api.fetchMock))
+    renderAt('elden-ring-steam-global', true)
+
+    await userEvent.click(await screen.findByRole('button', { name: /Add PixelVault offer to cart/ }))
+
+    expect(await screen.findByText("Added PixelVault's offer to your cart.")).toBeInTheDocument()
+    // Only the offer id and quantity are sent; never a price.
+    expect(api.requests.find((r) => r.method === 'POST')?.body).toEqual({ offer_id: 7, quantity: 1 })
+    expect(api.requests.find((r) => r.method === 'POST')?.headers.Authorization).toBe('Bearer test-token')
+  })
+
+  it('shows the server message when adding fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        mockApi({
+          ...catalogRoutes,
+          '/user': { data: demoUser },
+          'GET /cart': { data: makeCart() },
+          'POST /cart/items': { status: 422, body: { message: 'Only 2 keys left for this offer.', errors: { offer_id: ['Only 2 keys left for this offer.'] } } },
+        }).fetchMock,
+      ),
+    )
+    renderAt('elden-ring-steam-global', true)
+
+    await userEvent.click(await screen.findByRole('button', { name: /Add PixelVault offer to cart/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only 2 keys left for this offer.')
   })
 })

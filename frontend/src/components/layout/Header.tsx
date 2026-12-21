@@ -1,4 +1,5 @@
-import { Link, NavLink } from 'react-router'
+import { NavLink } from 'react-router'
+import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { SearchBar } from './SearchBar'
 
@@ -19,22 +20,7 @@ export function Header() {
         <div className="min-w-0 flex-1">
           <SearchBar />
         </div>
-        <nav aria-label="Account" className="flex shrink-0 items-center gap-1">
-          <Link to="/cart" className="p-2 text-muted hover:text-white" aria-label="Cart">
-            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.3a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" strokeLinejoin="round" />
-              <circle cx="9.5" cy="20" r="1.2" />
-              <circle cx="17.5" cy="20" r="1.2" />
-            </svg>
-          </Link>
-          <Link to="/login" className="flex items-center gap-2 p-2 text-sm font-bold text-muted hover:text-white">
-            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" strokeLinecap="round" />
-            </svg>
-            <span className="hidden md:inline">Sign in</span>
-          </Link>
-        </nav>
+        <AccountMenu />
       </div>
 
       <nav aria-label="Main" className="bg-page-deep">

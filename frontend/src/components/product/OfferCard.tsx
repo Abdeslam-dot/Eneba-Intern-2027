@@ -6,11 +6,11 @@ interface OfferCardProps {
   offer: Offer
   isBestPrice: boolean
   onAddToCart?: (offer: Offer) => void
-  addToCartHint?: string
+  adding?: boolean
 }
 
 /** One seller's offer on the product page. */
-export function OfferCard({ offer, isBestPrice, onAddToCart, addToCartHint }: OfferCardProps) {
+export function OfferCard({ offer, isBestPrice, onAddToCart, adding = false }: OfferCardProps) {
   const rating = Number(offer.seller.rating)
 
   return (
@@ -41,12 +41,11 @@ export function OfferCard({ offer, isBestPrice, onAddToCart, addToCartHint }: Of
 
       <Button
         className="w-full sm:w-auto"
-        disabled={!offer.in_stock || !onAddToCart}
-        title={addToCartHint}
+        disabled={!offer.in_stock || !onAddToCart || adding}
         onClick={() => onAddToCart?.(offer)}
         aria-label={`Add ${offer.seller.name} offer to cart`}
       >
-        Add to cart
+        {adding ? 'Adding…' : 'Add to cart'}
       </Button>
     </li>
   )

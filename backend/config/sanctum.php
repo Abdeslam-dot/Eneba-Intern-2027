@@ -37,7 +37,8 @@ return [
     |
     */
 
-    'guard' => ['web'],
+    // Token-only API (DECISIONS D4): no session/cookie guard is checked, only Bearer tokens.
+    'guard' => [],
 
     /*
     |--------------------------------------------------------------------------
@@ -50,7 +51,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Tokens expire after 7 days (in minutes); the user then logs in again.
+    'expiration' => (int) env('SANCTUM_EXPIRATION_MINUTES', 60 * 24 * 7),
 
     /*
     |--------------------------------------------------------------------------

@@ -11,3 +11,4 @@ The assignment requires the **full** AI conversation (prompts and responses).
 - Phase 1: AI wrote migrations, models, seeders and tests and ran them against MySQL in its own workspace. I re-ran them locally.
 - Phase 2: AI wrote the catalog/search/homepage API and its tests, called every endpoint over HTTP, and ran a mutation check to confirm the tests catch real bugs. I reviewed the code and re-ran the tests locally.
 - Phase 3: AI studied eneba.com's layout in a browser, built the React frontend and its tests, checked every page in headless Chrome (desktop + mobile), and fixed the issues found there. I reviewed the UI and re-ran it locally.
+- Phase 4: AI built authentication and the cart (backend + frontend) with tests, ran the full sign-up → cart journey against the real API in headless Chrome, and found and fixed a 201-vs-200 status bug through a test. I reviewed the design decisions (D26–D30) and re-ran the tests locally.

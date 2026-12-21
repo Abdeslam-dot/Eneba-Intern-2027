@@ -94,3 +94,35 @@ export interface DataEnvelope<T, M = undefined> {
   data: T
   meta?: M
 }
+
+// ---- Phase 4: authentication and cart --------------------------------------------------
+
+export interface User {
+  id: number
+  name: string
+  email: string
+}
+
+export interface AuthPayload {
+  user: User
+  token: string
+}
+
+/** Why a cart line cannot be bought as-is (null = fine). */
+export type CartIssue = 'inactive' | 'sold_out' | 'low_stock' | null
+
+export interface CartLine {
+  id: number
+  quantity: number
+  product: { slug: string; title: string; image_url: string | null; platform: PlatformRef; region: RegionRef }
+  offer: { id: number; seller: { name: string; slug: string }; unit_price: Money; currency: string }
+  stock: number
+  max_quantity: number
+  line_total: Money
+  issue: CartIssue
+}
+
+export interface Cart {
+  items: CartLine[]
+  summary: { items_count: number; subtotal: Money; currency: string; can_checkout: boolean }
+}

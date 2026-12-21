@@ -1,9 +1,12 @@
 /**
- * The only place that talks HTTP. Pages and hooks call the typed functions in
- * services/*.ts, which call apiGet(). Phase 4 adds the Bearer token here.
+ * The only place that talks HTTP. Pages and hooks call the typed functions in services/*.ts.
+ *
+ * Authentication: after login the Sanctum token is kept here (and in localStorage, so a page
+ * reload keeps you signed in) and sent as "Authorization: Bearer <token>" on every request.
  */
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api').replace(/\/$/, '')
+const TOKEN_KEY = 'keyrift.token'
 
 /** An HTTP error with the status code and Laravel's validation errors (422), if any. */
 export class ApiError extends Error {
@@ -16,7 +19,46 @@ export class ApiError extends Error {
     this.status = status
     this.fieldErrors = fieldErrors
   }
+
+  /** First error message for a field, e.g. error.field('email'). */
+  field(name: string): string | undefined {
+    return this.fieldErrors[name]?.[0]
+  }
 }
+
+// ---- token storage ---------------------------------------------------------------------
+
+let token: string | null = readStoredToken()
+let onUnauthorized: (() => void) | null = null
+
+function readStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null // storage can be unavailable (private mode, blocked cookies)
+  }
+}
+
+export function getAuthToken(): string | null {
+  return token
+}
+
+export function setAuthToken(value: string | null): void {
+  token = value
+  try {
+    if (value) localStorage.setItem(TOKEN_KEY, value)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // ignore: the session then only lasts until the page is reloaded
+  }
+}
+
+/** Called when the API answers 401 to a request that carried a token (expired or revoked). */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler
+}
+
+// ---- requests --------------------------------------------------------------------------
 
 export type QueryValue = string | number | boolean | null | undefined | (string | number)[]
 
@@ -34,30 +76,51 @@ export function toQueryString(params: Record<string, QueryValue>): string {
   return search.toString()
 }
 
-/**
- * GET a JSON endpoint. `path` is relative to the API root ("/products") or an absolute
- * "/api/..." path as returned by the backend (homepage block endpoints).
- */
-export async function apiGet<T>(path: string, params: Record<string, QueryValue> = {}, signal?: AbortSignal): Promise<T> {
+interface RequestOptions {
+  params?: Record<string, QueryValue>
+  body?: unknown
+  signal?: AbortSignal
+}
+
+export async function apiRequest<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, options: RequestOptions = {}): Promise<T> {
+  // Backend-provided paths ("/api/homepage/deals") are accepted as well as "/products".
   const cleanPath = path.startsWith('/api/') ? path.slice(4) : path
-  const query = toQueryString(params)
+  const query = toQueryString(options.params ?? {})
   const url = `${API_URL}${cleanPath}${query ? `?${query}` : ''}`
+
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  const sentToken = token
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`
 
   let response: Response
   try {
-    response = await fetch(url, { headers: { Accept: 'application/json' }, signal })
+    response = await fetch(url, {
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
+    })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     // Network failure, server down, or CORS refusal: fetch() rejects without a response.
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
   }
 
+  if (response.status === 204) return undefined as T
   const body: unknown = await response.json().catch(() => null)
 
   if (!response.ok) {
     const payload = (body ?? {}) as { message?: string; errors?: Record<string, string[]> }
+    if (response.status === 401 && sentToken) onUnauthorized?.()
+    if (response.status === 429) throw new ApiError(429, 'Too many attempts. Please wait a minute and try again.')
     throw new ApiError(response.status, payload.message ?? `Request failed (${response.status}).`, payload.errors ?? {})
   }
 
   return body as T
+}
+
+/** Shortcut for GET requests (used by the catalog services). */
+export function apiGet<T>(path: string, params: Record<string, QueryValue> = {}, signal?: AbortSignal): Promise<T> {
+  return apiRequest<T>('GET', path, { params, signal })
 }

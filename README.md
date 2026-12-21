@@ -2,7 +2,7 @@
 
 Internship assignment (Eneba 2027): a digital game-key marketplace with a store, a modular homepage, typo-tolerant search, multi-seller product pages, a cart, simulated checkout with digital key delivery, and authentication.
 
-> **Status:** Phase 3 done: browsable store frontend connected to the API. Sign-in, cart and checkout come next.
+> **Status:** Phase 4 done: accounts and a server-side cart. Checkout, key delivery and order history come next.
 
 ![Homepage](docs/screenshots/home.jpg)
 
@@ -47,6 +47,9 @@ npm run build                 # type-check + production build
 - **Store** with platform / region / category / price / in-stock filters, 5 sort orders and pagination. Everything is kept in the URL, so it can be shared and works with the Back button.
 - **Global search** in the header: instant suggestions that tolerate typos ("eldn rign" → Elden Ring), keyboard navigation, and a full results page with the same filters.
 - **Product page** comparing every seller's offer, with the best in-stock price highlighted.
+- **Accounts**: register, sign in, sign out (Sanctum tokens, rate-limited, 7-day expiry). Protected pages on the frontend **and** the API.
+- **Cart** stored on the server: add, change quantity (limited to stock), remove. Totals are calculated by the server; unavailable items are flagged.
+- A guest who picks an offer is asked to sign in, and the offer is then added automatically.
 - Loading, error (with retry), empty and not-found states everywhere; responsive down to 360 px; accessible search box (ARIA combobox).
 
 | Store | Product | Mobile |
@@ -54,7 +57,7 @@ npm run build                 # type-check + production build
 | ![Store](docs/screenshots/store.jpg) | ![Product](docs/screenshots/product.jpg) | ![Mobile](docs/screenshots/mobile.jpg) |
 
 ## API
-Public endpoints (see [docs/API.md](docs/API.md) for parameters and response shapes):
+Endpoints (see [docs/API.md](docs/API.md) for parameters, response shapes and errors):
 
 | Endpoint | Purpose |
 |---|---|
@@ -64,6 +67,8 @@ Public endpoints (see [docs/API.md](docs/API.md) for parameters and response sha
 | `GET /api/search?q=` | Typo-tolerant instant search |
 | `GET /api/filters` | Filter options for the store sidebar |
 | `GET /api/homepage` + `/hero`, `/best-sellers`, `/deals`, `/new-arrivals` | Homepage layout and its independent blocks |
+| `POST /api/register`, `/login`, `/logout`, `GET /api/user` | Authentication (Bearer token) |
+| `GET /api/cart`, `POST /api/cart/items`, `PATCH`/`DELETE /api/cart/items/{id}` | Cart (signed in) |
 
 ## Demo accounts (test-only)
 | Email | Password |

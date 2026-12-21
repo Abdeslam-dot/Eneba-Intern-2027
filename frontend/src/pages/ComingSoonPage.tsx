@@ -2,7 +2,7 @@ import { ButtonLink } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { usePageTitle } from '../hooks/usePageTitle'
 
-/** Temporary page for routes built in Phase 4 (sign-in, cart). */
+/** Temporary page for routes built in Phase 5 (checkout, order history). */
 export function ComingSoonPage({ feature }: { feature: string }) {
   usePageTitle(feature)
   return (

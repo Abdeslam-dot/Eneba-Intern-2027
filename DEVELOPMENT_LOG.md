@@ -38,3 +38,13 @@
   - `npm test` → **26 passed** (7 files). `tsc -b` clean, `eslint .` clean, `vite build` OK (110 kB JS gzipped).
   - Mutation check: allowing 1-character searches made "does not search for a single character" fail, so the tests detect it.
   - Backend: covers only; API unchanged.
+
+## 2026-12-21 – Phase 4: authentication and cart
+- Backend: `AuthController` (register/login/logout/me), `RegisterRequest`/`LoginRequest`, `UserResource`, 7-day token expiry, token-only Sanctum guard, `throttle:auth` rate limit, password policy. Also `CartService` + `CartController` + `CartResource`, and money helpers in integer cents.
+- Frontend: Bearer token in `apiClient` (persisted, 401 → automatic sign-out), `AuthProvider`/`CartProvider` contexts, `ProtectedRoute`, Login/Register/Cart pages, an account menu with a cart badge, and the add-to-cart flow (including guest → login → item added).
+- **Bug caught by a test:** the first `GET /api/cart` answered **201 Created** instead of 200. Laravel resources return 201 whenever the model was created during the request (the cart is created on first use). Fixed with explicit status codes in `CartController`.
+- Verification (assistant's workspace: Laravel API + MySQL + Vite + headless Chrome):
+  - End-to-end: guest blocked from `/cart`; register; duplicate email error; sign out; guest "Add to cart" → login (a wrong password shows an error) → item automatically in cart; quantity menu limited to stock (4); total €104.37; session survives reload; add/remove another product; after logout the old token gets **401** from the API. 0 console errors; mobile 390 px, no overflow.
+  - Database check: `cart_items` has no price column; tokens table is empty after logout.
+  - `php artisan test` → **68 passed, 248 assertions**. `npm test` → **44 passed**. `tsc`, `eslint`, `vite build` clean.
+  - Mutation check: looking up cart items without the "inside this user's cart" rule made `CartTest` fail (9/10).

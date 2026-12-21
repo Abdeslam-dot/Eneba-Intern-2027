@@ -101,3 +101,25 @@ Each entry: what we decided, why, and what we gave up.
 
 ## D25. Placeholder covers without platform badges
 - The Phase 1 covers had the platform printed on the image, which duplicated the card's platform strip. They were regenerated as plain title art with a type label (GAME KEY / GIFT CARD / SUBSCRIPTION).
+
+## D26. Token storage in `localStorage`
+- The Sanctum token is kept in memory and in `localStorage`, so a reload keeps the user signed in.
+- **Risk:** a script injected through an XSS bug could read it. **Mitigations:** React escapes all output and we never use `dangerouslySetInnerHTML`; tokens expire after 7 days; logout revokes the token on the server; the API answers 401 to an expired token and the app then signs out.
+- **Alternative:** Sanctum's cookie mode (an HttpOnly cookie that scripts can't read). It needs the frontend and API on the same parent domain, which our Vercel + Render setup doesn't have (D4).
+
+## D27. Real protection is on the backend
+- Every cart endpoint sits behind `auth:sanctum`. Cart items are looked up **inside the current user's cart only**, so someone else's item id gives 404, not 403, and isn't revealed to exist.
+- The frontend `ProtectedRoute` only improves the experience (it redirects guests to `/login`).
+
+## D28. Cart stores ids and quantities, never prices
+- `cart_items` has no price column, and `POST /cart/items` ignores a `price` field. Prices and totals are recalculated from `offers` on every request, in **integer cents** (`Money::toCents`).
+- The cart response flags lines that became unbuyable since they were added (`inactive`, `sold_out`, `low_stock`). The final check happens again at checkout (Phase 5).
+
+## D29. Guest → login → cart flow without a guest cart
+- When a guest clicks "Add to cart", they're sent to `/login` with the chosen offer id in the router's navigation state. Right after login or registration the offer is added and the cart opens.
+- **Why not a full guest cart:** that would need a second cart store plus merge logic, for little benefit in this assignment. The customer journey in the brief (select offer → add to cart → login → checkout) still works end to end.
+- The return path is only accepted if it's an internal path (`/...`, not `//...`), so links can't redirect users to another site (open-redirect protection).
+
+## D30. Login rate limit and generic errors
+- A maximum of 5 attempts per minute per email + IP (`throttle:auth`) slows down password guessing.
+- A wrong email and a wrong password get the same message, so attackers can't find out which emails are registered.

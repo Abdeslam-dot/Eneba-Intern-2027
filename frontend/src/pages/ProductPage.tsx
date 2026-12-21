@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { OfferCard } from '../components/product/OfferCard'
 import { ButtonLink } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -7,9 +8,12 @@ import { LoadingIndicator } from '../components/ui/LoadingIndicator'
 import { PriceDisplay } from '../components/ui/PriceDisplay'
 import { RegionLabel } from '../components/ui/RegionLabel'
 import { useApi } from '../hooks/useApi'
+import { useAuth } from '../hooks/useAuth'
+import { useCart } from '../hooks/useCart'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ApiError } from '../services/apiClient'
 import { getOffers, getProduct } from '../services/catalog'
+import type { Offer } from '../types/api'
 
 /** Product details + every seller's offer, so the customer can compare and choose. */
 export function ProductPage() {
@@ -18,6 +22,35 @@ export function ProductPage() {
   const product = useApi(`product:${slug}`, (signal) => getProduct(slug, signal))
   const offers = useApi(`offers:${slug}`, (signal) => getOffers(slug, signal))
   const details = product.data?.data
+  const { status } = useAuth()
+  const { addItem } = useCart()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [addingId, setAddingId] = useState<number | null>(null)
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(() => {
+    const text = (location.state as { notice?: string } | null)?.notice // e.g. add-after-login failed
+    return text ? { kind: 'error', text } : null
+  })
+
+  /** Guests go to login first; the offer is added automatically after they sign in. */
+  const onAddToCart = async (offer: Offer) => {
+    if (status !== 'authenticated') {
+      navigate('/login', { state: { from: location.pathname, addOfferId: offer.id } })
+      return
+    }
+    setAddingId(offer.id)
+    setNotice(null)
+    try {
+      await addItem(offer.id)
+      setNotice({ kind: 'success', text: `Added ${offer.seller.name}'s offer to your cart.` })
+      offers.reload() // stock may have changed
+    } catch (error) {
+      setNotice({ kind: 'error', text: (error as Error).message })
+    } finally {
+      setAddingId(null)
+    }
+  }
+
   usePageTitle(details ? `${details.title} – ${details.platform.name} ${details.region.name}` : null)
 
   if (product.error instanceof ApiError && product.error.status === 404) {
@@ -88,6 +121,21 @@ export function ProductPage() {
 
           <section className="mt-10" aria-labelledby="offers-title">
             <h2 id="offers-title" className="mb-4 text-2xl font-extrabold">Compare offers</h2>
+            {notice && (
+              <p
+                role={notice.kind === 'error' ? 'alert' : 'status'}
+                className={`mb-4 flex flex-wrap items-center justify-between gap-2 border px-4 py-2 text-sm font-semibold ${
+                  notice.kind === 'error' ? 'border-danger/50 bg-danger/10' : 'border-deal/50 bg-deal/10'
+                }`}
+              >
+                <span>{notice.text}</span>
+                {notice.kind === 'success' && (
+                  <Link to="/cart" className="font-bold text-cta hover:underline">
+                    View cart ›
+                  </Link>
+                )}
+              </p>
+            )}
             {offers.error ? (
               <ErrorMessage error={offers.error} onRetry={offers.reload} title="Could not load offers" />
             ) : !offers.data ? (
@@ -101,7 +149,8 @@ export function ProductPage() {
                     key={offer.id}
                     offer={offer}
                     isBestPrice={offer.id === bestOfferId}
-                    addToCartHint="Sign-in and cart are added in the next development phase"
+                    onAddToCart={onAddToCart}
+                    adding={addingId === offer.id}
                   />
                 ))}
               </ul>
