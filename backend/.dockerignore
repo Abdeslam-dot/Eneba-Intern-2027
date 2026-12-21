@@ -1,0 +1,58 @@
+# Everything listed here is NOT sent to the Docker build and can never end up in the image.
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+auth.json
+**/*.pem
+!docker/certs/isrgrootx1.pem
+**/*.key
+
+# Dependencies (installed fresh inside the image with --no-dev)
+vendor/
+node_modules/
+
+# Local caches: bootstrap/cache/*.php lists DEV packages (Pail, Collision) and would crash
+# a --no-dev image at boot. The image regenerates it.
+bootstrap/cache/*.php
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/framework/testing/
+storage/app/private/*
+storage/app/public/*
+storage/*.key
+!storage/**/.gitignore
+database/*.sqlite*
+public/hot
+public/build
+public/storage
+
+# Tests and tooling (not needed at runtime)
+tests/
+phpunit.xml
+.phpunit.cache/
+.phpunit.result.cache
+.editorconfig
+.gitattributes
+.npmrc
+package.json
+package-lock.json
+vite.config.js
+AGENTS.md
+CLAUDE.md
+
+# Version control, IDE and OS files
+.git/
+.gitignore
+.github/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Docker files themselves
+Dockerfile
+.dockerignore

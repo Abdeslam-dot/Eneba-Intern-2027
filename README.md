@@ -2,7 +2,7 @@
 
 Internship assignment (Eneba 2027): a digital game-key marketplace with a store, a modular homepage, typo-tolerant search, multi-seller product pages, a cart, simulated checkout with digital key delivery, and authentication.
 
-> **Status:** Phases 1–6 done: feature-complete and tested end to end. Next: deployment (Vercel + Render + TiDB).
+> **Status:** Feature-complete and tested end to end. Backend container for Render prepared ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)); deployment in progress.
 
 ![Homepage](docs/screenshots/home.jpg)
 
@@ -123,6 +123,7 @@ All sellers and activation keys (`DEMO-XXXXX-…`) are fictional. Payments are s
 
 ## Documentation
 - [docs/API.md](docs/API.md) – REST API reference
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) – Docker image, Render settings, environment variables, TiDB TLS
 - [DECISIONS.md](DECISIONS.md) – technical decisions and trade-offs
 - [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) – milestones, issues, test results
 - [AI_USAGE_LOG.md](AI_USAGE_LOG.md) – how AI was used, and where the full conversation is kept

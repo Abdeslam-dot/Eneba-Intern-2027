@@ -73,3 +73,50 @@
   - `php artisan test` → **86 passed, 343 assertions**; Pint style clean.
   - `npm test` → **58 passed**; `npm run test:e2e` → **3 passed**; `tsc`, `eslint`, `vite build` clean.
   - E2E mutation check: with checkout not emptying the cart, 2 of 3 journeys failed. The e2e run stayed inside `eneba_e2e`; the dev database was untouched.
+
+## 2026-12-21 – Phase 7a: backend container for Render
+- **Inspected first:** Laravel 13.48 / PHP ^8.3; production packages framework, sanctum, tinker; extensions required by the lockfile (`pdo_mysql` is the only one missing from the official image); `config/database.php` only had `ATTR_SSL_CA`, without server-certificate verification; 12 migrations, 6 seeders; no deployment files existed.
+  - Confirmed `Pdo\Mysql` comes from `symfony/polyfill-php84`, a **production** dependency.
+  - Found that `bootstrap/cache/packages.php` lists dev packages and would crash a `--no-dev` image.
+- **Added:** `Dockerfile`, `.dockerignore`, `docker/` (Apache ports/vhost/production conf, PHP production ini, entrypoint, ISRG Root X1), `app:seed-if-empty`, `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT` in `config/database.php`, `TRUSTED_PROXIES` support, `docs/DEPLOYMENT.md`, and `tests/Feature/DeploymentTest.php` (3 tests).
+- **Verification** (assistant's workspace):
+  - `.dockerignore`: exported the exact build context with `FROM scratch` (no base image needed). 165 files / 1.3 MB. `.env`, `.env.production`, a planted `private.key`, `vendor`, tests, `bootstrap/cache/*.php` and logs are absent; app code, configs, the certificate and covers are present.
+  - **Image runtime emulated** step by step (Apache 2.4 + mod_php 8.3 on Ubuntu, same configs, as www-data):
+    - `composer install --no-dev` removed 32 dev packages, and the classmap-authoritative autoloader was generated.
+    - First boot: config/route/view caches built, 12 migrations and the seeders ran **over verified TLS**. Second boot: "Nothing to migrate" and "seeding skipped".
+    - HTTP checks: `/up` 200; `https://` image URLs behind the proxy; all security headers present, HSTS only over HTTPS; `Server: Apache` with no versions; no `X-Powered-By`; `.env`/`composer.json`/`artisan`/`vendor` unreachable; login → cart → checkout delivered a key.
+    - Fail-fast checks for a missing `APP_KEY`, `APP_DEBUG=true` and a bad CA path.
+    - Health-check command exits 0 when up and 1 when down.
+  - **Fixed during verification:** code files from Windows were mode 700 (unreadable for www-data), so permissions are now normalised in the Dockerfile. Apache couldn't reopen its log files as non-root, so it now uses piped loggers and Debian's extra access log is disabled. Lint fixes: numeric `USER`, JSON-form `HEALTHCHECK`, no remote `# syntax` directive.
+  - **TLS proof** through Laravel's config: correct CA → connected (TLS 1.3); wrong CA, wrong host name, or no TLS → refused.
+  - hadolint: no findings (one documented ignore: unpinned apt versions). `php artisan test` → **89 passed, 354 assertions**; Pint clean.
+- **Not verified here:** a real `docker build`, because Docker Hub is blocked by the workspace's network allowlist (`docker build --check` also needs the base image), and a connection to a real TiDB cluster (needs the account).
+
+## 2026-12-21 – Phase 7a review: deployment safety changes
+- **Review findings (tested):**
+  - Concurrent `migrate --force` crashes one of the runs.
+  - `--isolated` fails on a fresh database.
+  - `app:seed-if-empty` can half-seed a database that already has users.
+  - Details in D46.
+- **Changed:**
+  - `docker/entrypoint.sh`: no migrations by default (read-only pending check + warning), no seeding, `APP_KEY` format check.
+  - `SeedIfEmpty` replaced by `app/Console/Commands/DemoInstall.php` (`demo:install --force`).
+  - `tests/Feature/DeploymentTest.php`: 5 new demo-install tests replace the seed-if-empty test.
+  - `.gitignore`: `.env.tidb`.
+  - `docs/DEPLOYMENT.md`: health-check steps, manual migration and demo-install runbook, Pre-Deploy option.
+- **Verification:**
+  - `php artisan test` → **93 passed, 1145 assertions**; Pint clean.
+  - On a real (non-test) database, `demo:install`:
+    - installs 33 products / 128 offers / 760 DEMO keys / 5 users / 41 orders;
+    - refuses a second run;
+    - refuses without `--force`;
+    - refuses when only a user exists, leaving it untouched;
+    - rolls back to zero rows when the last seeder fails.
+  - Emulated container starts as www-data:
+    - missing, non-base64 or short `APP_KEY` → refused;
+    - empty database → warning, starts, creates no tables;
+    - migrated database → "schema is up to date";
+    - unreachable database → warning, still starts;
+    - no products inserted by any start;
+    - `RUN_MIGRATIONS=true` opt-in still migrates.
+

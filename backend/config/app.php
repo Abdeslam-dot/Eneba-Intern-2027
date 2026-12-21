@@ -55,6 +55,14 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+    | Reverse proxies to trust for X-Forwarded-* headers. Render terminates HTTPS at its edge
+    | and forwards plain HTTP, so in production set TRUSTED_PROXIES=* : Laravel then knows the
+    | request was HTTPS (correct https:// image URLs, HSTS) and sees the real client IP for
+    | rate limiting. Leave unset locally.
+    */
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

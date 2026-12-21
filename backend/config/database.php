@@ -59,9 +59,13 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // TLS: MYSQL_ATTR_SSL_CA = path to the trusted CA file; with
+            // MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true the server certificate must be signed by
+            // that CA and match the host name (TiDB Cloud requires TLS). Both unset locally.
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+                Mysql::ATTR_SSL_VERIFY_SERVER_CERT => env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT'),
+            ], fn ($value) => $value !== null && $value !== '') : [],
         ],
 
         'mariadb' => [

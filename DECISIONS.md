@@ -178,3 +178,35 @@ Each entry: what we decided, why, and what we gave up.
 
 ## D40. Crash safety in the UI
 - React Router `errorElement`s show a "Something went wrong / Reload" page if a page throws while rendering, instead of a blank screen, and keep the header and footer when only one page fails.
+
+## D41. Docker image: Apache + mod_php, non-root, configured at runtime
+- **Base image:** `php:8.3-apache` (same PHP minor as development). It adds `pdo_mysql` and `opcache`; every other extension the lockfile needs is already compiled in. Apache + mod_php is one process tree with no extra supervisor, unlike nginx + php-fpm. `php artisan serve` is a development server and isn't used.
+- The container runs as **www-data (uid 33)** and Apache listens on `$PORT` (10000). Only `storage/` and `bootstrap/cache` are writable; code is read-only (644/755) whatever the build machine's file modes are. Files from Windows arrived as 700 and broke the first emulated boot.
+- Logs go through Apache **piped loggers** (`|/bin/cat`): a non-root process may not be allowed to reopen `/dev/stderr`, but `cat` inherits the already-open stream.
+- `artisan optimize` runs **at container start**, not at build time, so caches are built from Render's runtime variables and no secret is baked into an image layer.
+
+## D42. Verified TLS to TiDB with a pinned public CA
+- TiDB Cloud Starter uses Let's Encrypt certificates, so the image trusts exactly **ISRG Root X1** (`docker/certs/isrgrootx1.pem`, taken from the Mozilla CA store). The build checks its SHA-256 fingerprint `96BCEC06…BDDF08C6` and fails on any mismatch.
+- `config/database.php` gained `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT`. With it set to `true`, PDO checks the certificate chain **and** that the certificate matches `DB_HOST`.
+- Proven against a TLS-only MySQL user using Laravel's real config: the correct CA connects with **TLS 1.3**; a wrong CA, a host name not in the certificate, and a connection without TLS are all **refused**.
+- Both options stay unset locally, so the development setup is unchanged.
+
+## D43. ~~Migrations on start, seeding only when empty~~ (replaced by D46)
+- First version: the entrypoint ran `migrate --force`, and `app:seed-if-empty` seeded when the products table was empty. A production-safety review found both unsafe (see D46).
+
+## D44. Trusted proxies via `TRUSTED_PROXIES`
+- Render terminates HTTPS and forwards HTTP. With `TRUSTED_PROXIES=*`, Laravel honours `X-Forwarded-*`: `https://` image URLs (no mixed content on Vercel), HSTS, and the real client IP for rate limits.
+- Unset by default, so locally a client **can't** fake HTTPS or its IP with forged headers (tested both ways).
+
+## D45. Fail-fast startup
+- The container refuses to start with a missing `APP_KEY`/DB setting, with `APP_DEBUG=true` in production (it once leaked SQL in testing, D37), or with a missing CA file. A clear log line is better than a half-working deploy.
+
+## D46. Migrations and demo data are explicit, manual steps (replaces D43)
+- **Migrations never run at container start.** Tested: two concurrent `migrate --force` runs on an empty database → one crashed with `Table 'migrations' already exists`. That can happen with overlapping deploys or several instances, and `set -e` would turn it into a failed start. `migrate --isolated` doesn't help on a fresh database: its `cache_locks` table is created by the migrations themselves (tested). The entrypoint now only runs the read-only `migrate:status --pending` and logs a warning. Migrations are run once, by hand, from one machine (`migrate --force --env=tidb`), or later by Render's paid Pre-Deploy Command. `RUN_MIGRATIONS=true` stays as a documented opt-in for a local single container only.
+- **No automatic seeding.** Tested: with an existing `demo@eneba.test` account and an empty catalog, `app:seed-if-empty` inserted the catalog, then failed on the duplicate e-mail and left the database **half-seeded**, after which its guard would skip forever. It was replaced by `demo:install --force`:
+  - It refuses unless all 16 application tables are empty.
+  - It runs everything in one transaction (rollback proven on a real database, not only inside the test transaction).
+  - It only inserts.
+  - It rolls back unless every key matches `DEMO-XXXXX-XXXXX-XXXXX-XXXXX`.
+- **APP_KEY:** comes only from Render's environment. It is never generated in the image or at start. The entrypoint now also rejects a key that isn't `base64:` + 32 bytes.
+- `/up` stays shallow (no database query), so a short TiDB outage doesn't make Render restart healthy containers.
