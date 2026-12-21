@@ -1,0 +1,22 @@
+# Secrets: never commit real environment files (each app keeps a committed .env.example)
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output (each app also has its own .gitignore)
+node_modules/
+dist/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Laravel dependencies and generated files
+vendor/
+backend/storage/*.key
+backend/bootstrap/cache/*.php
+
+# Laravel logs
+backend/storage/logs/*.log

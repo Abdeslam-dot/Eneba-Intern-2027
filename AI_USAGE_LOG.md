@@ -1,0 +1,11 @@
+# AI usage log
+
+The assignment requires the **full** AI conversation (prompts and responses).
+
+- **Tool:** Claude (Claude app, agentic mode with access to the project folder).
+- **How the full transcript is preserved:** the original conversation stays in the Claude app. Before submission it will be shared as a link to the chat (accepted by the assignment) and/or exported from the app's data export. The real export, not a rewritten version, will be added to this repository.
+- **Summary vs transcript:** the milestone notes in DEVELOPMENT_LOG.md are summaries, **not** a substitute for the full transcript.
+
+## How AI was used
+- Phase 0: environment inspection, architecture, schema and API design. All decisions were reviewed and approved by me (see DECISIONS.md).
+- Phase 1: AI wrote migrations, models, seeders and tests and ran them against MySQL in its own workspace. I re-ran them locally.

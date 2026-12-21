@@ -1,0 +1,59 @@
+# Technical decisions
+
+Each entry: what we decided, why, and what we gave up.
+
+## D1. Separate React SPA + Laravel REST API
+- **Decision:** `frontend/` (React + TypeScript + Vite) and `backend/` (Laravel 13 REST API) are separate apps that communicate only over JSON/HTTPS.
+- **Why:** The browser cannot be trusted, so pricing, payment and key allocation live only on the server. The split also matches the deployment targets (static frontend on Vercel, PHP backend on Render).
+- **Trade-off:** We have to deal with CORS and cross-domain authentication (see D4).
+
+## D2. One product = one platform + one region
+- **Decision:** A product row is a sellable listing such as "Elden Ring – Steam – GLOBAL". The same game on another platform or region is a separate product.
+- **Why:** This is how Eneba lists items, and an activation key only works on one platform in one region. It keeps the platform and region filters simple, exact matches.
+- **Trade-off:** There's no parent "game" grouping, so a game's other editions aren't linked automatically. We can add this later if time allows.
+
+## D3. Single atomic checkout with a simulated payment
+- **Decision:** `POST /api/checkout` with `{ "simulate": "success" | "decline" }` does everything in one database transaction: recalculate prices, lock keys, create the order, record a demo payment, assign keys.
+- **Why:** A separate pay step would require reserving keys and expiring those reservations. The atomic version can't leave a half-finished order or a key sold twice.
+- **Trade-off:** It doesn't model real asynchronous payment providers (webhooks). The payment is clearly labelled as a demo, and no real money is involved.
+
+## D4. Sanctum Bearer tokens instead of cookies
+- **Why:** The frontend (vercel.app) and the API (onrender.com) are on different domains, where cross-site cookies are unreliable.
+- **Trade-off:** A token stored in the browser can be stolen by an XSS bug. Mitigations: React escapes output by default, there's no `dangerouslySetInnerHTML`, and tokens are revoked on logout.
+
+## D5. Hosting: Vercel + Render + TiDB Cloud Starter
+- **Why:** These are free tiers. Aiven's free MySQL tier was retired (new free services blocked from 6 Nov 2026). TiDB Cloud Starter is MySQL-compatible and free.
+- **Trade-offs:** Render's free tier sleeps after 15 minutes idle, so the first request can take about a minute; the frontend will show a "waking up" state. TiDB compatibility must be verified early. The fallback (Postgres) needs explicit approval first.
+
+## D6. Money stored as DECIMAL(10,2), never FLOAT
+- **Why:** Floats can't represent many decimal values exactly (0.1 + 0.2 ≠ 0.3). Models cast money with `decimal:2`, so PHP handles it as exact strings. This is covered by the test `test_prices_are_exact_decimals_not_floats`.
+
+## D7. Stock is derived from keys, not stored
+- **Decision:** An offer's stock = number of its `digital_keys` with `status = 'available'`. There's no separate `stock` column.
+- **Why:** A separate counter can drift out of sync with the real inventory. The `(offer_id, status)` index keeps the count fast.
+
+## D8. Activation keys encrypted at rest, unique by hash
+- **Decision:** `digital_keys.code` uses Laravel's `encrypted` cast (AES-256 with `APP_KEY`). A SHA-256 `code_hash` column has a unique index.
+- **Why:** A leaked database dump doesn't reveal sellable codes. Encryption is randomised, so uniqueness has to be checked on the hash.
+- **Consequence:** Changing `APP_KEY` makes existing codes unreadable. The production database must be seeded with the production `APP_KEY`.
+
+## D9. Order lines keep a snapshot
+- **Decision:** `order_items` stores `product_title`, `platform_name`, `region_name`, `seller_name` and `unit_price` as they were at purchase time.
+- **Why:** Later price or catalog changes must never rewrite a customer's history.
+
+## D10. Delete rules (foreign keys)
+- Catalog rows that something still depends on can't be deleted (`RESTRICT`). Offers and products are paused with `is_active` instead.
+- A cart and its items are deleted with their user or cart (`CASCADE`).
+- If an offer or product disappears, order lines keep their snapshot and the link becomes `NULL` (`SET NULL`).
+- A user with orders can't be hard-deleted, because orders are financial records.
+
+## D11. Enum-like columns are strings + PHP enums
+- **Decision:** `status` columns are `VARCHAR`, mapped to PHP backed enums (`App\Enums\*`) through Eloquent casts. We don't use MySQL `ENUM`.
+- **Why:** Adding a new status doesn't require altering the column, and it's portable to TiDB and Postgres.
+
+## D12. Tests run on MySQL, not SQLite
+- **Why:** Checkout depends on MySQL row locking (`SELECT … FOR UPDATE`), which SQLite doesn't support the same way. Tests use a separate `eneba_test` database, so they never touch dev data.
+
+## D13. Placeholder cover art
+- **Decision:** Product titles are real games and gift cards for realism, but descriptions are our own text and every image is a generated SVG (`backend/public/covers`, `backend/public/banners`).
+- **Why:** Publisher box art and Eneba's own assets are copyrighted.

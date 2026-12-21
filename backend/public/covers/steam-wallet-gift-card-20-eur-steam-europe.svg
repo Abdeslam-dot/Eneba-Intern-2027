@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480" viewBox="0 0 360 480" font-family="Inter, Segoe UI, Arial, sans-serif">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(299,55%,32%)"/><stop offset="1" stop-color="#1a0f3d"/></linearGradient></defs>
+<rect width="360" height="480" fill="url(#g)"/>
+<circle cx="300" cy="70" r="120" fill="#ffffff" opacity="0.06"/><circle cx="40" cy="440" r="90" fill="#ffffff" opacity="0.05"/>
+<text x="30" y="184" font-size="36" font-weight="800" fill="#fff">Steam Wallet</text><text x="30" y="228" font-size="36" font-weight="800" fill="#fff">Gift Card 20</text><text x="30" y="272" font-size="36" font-weight="800" fill="#fff">EUR</text>
+<rect x="30" y="392" width="73" height="32" rx="16" fill="#66c0f4" opacity="0.95"/>
+<text x="44" y="413" font-size="15" font-weight="700" fill="#0b0620">Steam</text>
+<text x="30" y="452" font-size="14" font-weight="600" fill="#c9bfff" letter-spacing="2">EUROPE</text>
+</svg>
