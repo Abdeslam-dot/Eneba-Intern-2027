@@ -123,3 +123,33 @@ Each entry: what we decided, why, and what we gave up.
 ## D30. Login rate limit and generic errors
 - A maximum of 5 attempts per minute per email + IP (`throttle:auth`) slows down password guessing.
 - A wrong email and a wrong password get the same message, so attackers can't find out which emails are registered.
+
+## D31. Checkout = one transaction + row locks
+- `CheckoutService` runs inside `DB::transaction`:
+  1. Lock the user's cart row (stops a double-click from checking out twice).
+  2. Re-read the offers and their prices.
+  3. `SELECT … FOR UPDATE` exactly the keys to sell.
+  4. Create the order and its price snapshot.
+  5. Take the simulated payment.
+  6. Mark the keys sold and link each one to its order line.
+  7. Empty the cart.
+- Any exception (e.g. not enough keys) rolls **everything** back: no order, payment or sold key is left behind.
+- **Why `FOR UPDATE`:** a second checkout that wants the same key waits until the first commits, then sees the key as sold and gets 409. A key can't be sold twice.
+- **Why not `SKIP LOCKED`:** it would let a second buyer take *other* free keys without waiting (faster), but MySQL-compatible hosts don't all support it (TiDB, D5). Plain `FOR UPDATE` is correct everywhere, and checkouts are short.
+- **Deadlock prevention:** lines are always locked in `offer_id` order, so two checkouts never wait on each other in a circle.
+
+## D32. A declined payment is recorded, not rolled back
+- A simulated decline saves a `failed` order + payment (useful history; mirrors real payment logs), sells no key, and keeps the cart for a retry. HTTP **402** carries the failed order so the UI can show its result page.
+- Business errors that make checkout impossible (sold out, offer paused, empty cart) roll back completely and return **409/422** with a plain message (`CheckoutException::render()`).
+
+## D33. A real concurrency test, not only a sequential one
+- `CheckoutConcurrencyTest` starts **6 separate PHP processes** that all buy the same offer (2 keys) at the same instant against MySQL. It asserts exactly 2 paid orders, 2 sold keys linked to different order lines, and 4 rejections with nothing saved.
+- It commits real data (other processes can't see a test transaction), so it uses `DatabaseTruncation` and also empties the tables afterwards.
+- **Proof that the test is meaningful:** with `lockForUpdate()` removed, all 6 buyers "paid" for 2 keys (3/3 runs failed). With the lock, 3/3 runs passed.
+
+## D34. Key visibility
+- Codes are decrypted only in `OrderResource`, only for **paid** orders, and orders are only loaded through `$request->user()->orders()`, so another user's order gives 404.
+- In the UI, keys are masked (`DEMO-•••••-…-WB4ZN`) until "Reveal" is clicked, to protect against shoulder-surfing and screen sharing, and there's a copy button.
+
+## D35. Ownership checks via scoped queries instead of Policies
+- Cart items and orders are fetched *through the current user* (`$user->orders()->findOrFail($id)`). This makes it impossible to forget an authorization check and returns 404 rather than 403. A Laravel Policy would be the next step if there were roles (e.g. an admin who may see all orders).

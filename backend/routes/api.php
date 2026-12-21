@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\FilterController;
 use App\Http\Controllers\Api\HomepageController;
+use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\SearchController;
 use Illuminate\Support\Facades\Route;
@@ -44,4 +46,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/cart/items', [CartController::class, 'store']);
     Route::patch('/cart/items/{item}', [CartController::class, 'update'])->whereNumber('item');
     Route::delete('/cart/items/{item}', [CartController::class, 'destroy'])->whereNumber('item');
+
+    // Simulated payment only (DEMO). At most 10 checkout attempts per minute per user.
+    Route::post('/checkout', CheckoutController::class)->middleware('throttle:10,1');
+
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order');
 });

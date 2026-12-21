@@ -12,12 +12,15 @@ const TOKEN_KEY = 'keyrift.token'
 export class ApiError extends Error {
   readonly status: number
   readonly fieldErrors: Record<string, string[]>
+  /** The full JSON body of the error response (e.g. the failed order on a 402). */
+  readonly body: unknown
 
-  constructor(status: number, message: string, fieldErrors: Record<string, string[]> = {}) {
+  constructor(status: number, message: string, fieldErrors: Record<string, string[]> = {}, body: unknown = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.fieldErrors = fieldErrors
+    this.body = body
   }
 
   /** First error message for a field, e.g. error.field('email'). */
@@ -114,7 +117,7 @@ export async function apiRequest<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     const payload = (body ?? {}) as { message?: string; errors?: Record<string, string[]> }
     if (response.status === 401 && sentToken) onUnauthorized?.()
     if (response.status === 429) throw new ApiError(429, 'Too many attempts. Please wait a minute and try again.')
-    throw new ApiError(response.status, payload.message ?? `Request failed (${response.status}).`, payload.errors ?? {})
+    throw new ApiError(response.status, payload.message ?? `Request failed (${response.status}).`, payload.errors ?? {}, body)
   }
 
   return body as T

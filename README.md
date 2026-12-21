@@ -2,7 +2,7 @@
 
 Internship assignment (Eneba 2027): a digital game-key marketplace with a store, a modular homepage, typo-tolerant search, multi-seller product pages, a cart, simulated checkout with digital key delivery, and authentication.
 
-> **Status:** Phase 4 done: accounts and a server-side cart. Checkout, key delivery and order history come next.
+> **Status:** Phase 5 done: the full customer journey works, from search to the delivered key. Next: integration polish, then deployment.
 
 ![Homepage](docs/screenshots/home.jpg)
 
@@ -50,11 +50,18 @@ npm run build                 # type-check + production build
 - **Accounts**: register, sign in, sign out (Sanctum tokens, rate-limited, 7-day expiry). Protected pages on the frontend **and** the API.
 - **Cart** stored on the server: add, change quantity (limited to stock), remove. Totals are calculated by the server; unavailable items are flagged.
 - A guest who picks an offer is asked to sign in, and the offer is then added automatically.
+- **Checkout with a simulated payment** (choose success or decline, clearly labelled DEMO, no card data). Prices are re-read from the database, the keys are **locked and allocated in one transaction**, and a key can never be sold twice (proven by a multi-process race test).
+- **Key delivery**: keys are shown on the payment result page and in order details, masked until revealed, with a copy button.
+- **Order history** with paid and failed orders, plus order details with the price as paid.
 - Loading, error (with retry), empty and not-found states everywhere; responsive down to 360 px; accessible search box (ARIA combobox).
 
 | Store | Product | Mobile |
 |---|---|---|
 | ![Store](docs/screenshots/store.jpg) | ![Product](docs/screenshots/product.jpg) | ![Mobile](docs/screenshots/mobile.jpg) |
+
+| Cart | Checkout | Keys delivered |
+|---|---|---|
+| ![Cart](docs/screenshots/cart.jpg) | ![Checkout](docs/screenshots/checkout.jpg) | ![Result](docs/screenshots/result.jpg) |
 
 ## API
 Endpoints (see [docs/API.md](docs/API.md) for parameters, response shapes and errors):
@@ -69,6 +76,8 @@ Endpoints (see [docs/API.md](docs/API.md) for parameters, response shapes and er
 | `GET /api/homepage` + `/hero`, `/best-sellers`, `/deals`, `/new-arrivals` | Homepage layout and its independent blocks |
 | `POST /api/register`, `/login`, `/logout`, `GET /api/user` | Authentication (Bearer token) |
 | `GET /api/cart`, `POST /api/cart/items`, `PATCH`/`DELETE /api/cart/items/{id}` | Cart (signed in) |
+| `POST /api/checkout` | Demo payment + key allocation (signed in) |
+| `GET /api/orders`, `GET /api/orders/{id}` | Order history and details with keys (signed in) |
 
 ## Demo accounts (test-only)
 | Email | Password |

@@ -48,3 +48,13 @@
   - Database check: `cart_items` has no price column; tokens table is empty after logout.
   - `php artisan test` → **68 passed, 248 assertions**. `npm test` → **44 passed**. `tsc`, `eslint`, `vite build` clean.
   - Mutation check: looking up cart items without the "inside this user's cart" rule made `CartTest` fail (9/10).
+
+## 2026-12-21 – Phase 5: checkout, simulated payment, key delivery, order history
+- Backend: `CheckoutService` (one transaction, cart lock, `FOR UPDATE` on keys, price snapshot, all-or-nothing), `PaymentSimulator` (demo), `CheckoutException` (409/422), `CheckoutController` (201/402), `OrderController` + `OrderResource`/`OrderSummaryResource`.
+- Frontend: Checkout page (order review + demo payment choice), payment result page, order history (paginated), order details. Keys are masked with Reveal/Copy.
+- **Test-isolation problem found:** the multi-process concurrency test commits real rows. `DatabaseTruncation` only cleans up *before* a test, so 12 later tests saw leftover data. Fixed by also truncating in `tearDown()`.
+- Verification (assistant's workspace: Laravel API + MySQL + Vite + headless Chrome):
+  - **Full customer journey from the brief:** homepage (4 blocks) → typo search "minecrat" → product → best-price offer → add to cart as guest → login → cart €18.29 → checkout → demo payment → key delivered (masked; Reveal + Copy checked against the clipboard) → cart emptied → order details → order history. Decline path: no keys shown, cart kept, "Try again" then succeeds. 0 console errors.
+  - **Database after the run:** the revealed key is sold to that order line and user; stock went from 5 to 4; 0 sold keys without an order line; 0 order lines holding more keys than their quantity; order line holds the price snapshot.
+  - `php artisan test` → **82 passed, 327 assertions**, including the 6-process race test. `npm test` → **52 passed**. `tsc`, `eslint`, `vite build` clean.
+  - **Mutation check:** without `lockForUpdate()` the race test failed 3/3 runs (6 buyers "paid" for 2 keys); with it, it passed 3/3.

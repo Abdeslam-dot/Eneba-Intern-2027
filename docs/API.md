@@ -121,3 +121,34 @@ Every response is the full, recalculated cart:
 ```
 - `issue` is `inactive` (offer paused), `sold_out`, `low_stock` (fewer keys than the quantity) or `null`. Lines with an issue aren't counted in the `subtotal`, and they set `can_checkout` to `false`.
 - Business-rule errors return **422**: "This offer is no longer available.", "This offer is sold out.", "Only N keys left for this offer.", or the per-order maximum of 10.
+
+## Checkout (Phase 5) — needs a token
+
+`POST /checkout` `{ "simulate": "success" | "decline" }` (**demo payment only**: no card data, no real provider). The separate `/payments/simulate` endpoint from the original plan is part of this call (DECISIONS D3). Limited to 10 attempts per minute.
+
+The server takes the items from the user's cart, re-reads prices from the database, locks the needed keys, creates the order and payment, and delivers the keys, all in **one transaction**.
+
+| Status | Meaning | Body |
+|---|---|---|
+| **201** | Paid. Keys delivered; cart emptied | `{data: Order}` (keys included) |
+| **402** | Simulated decline. A failed order + payment are recorded, no key is sold, and the cart is kept | `{message, data: Order}` (no keys) |
+| **409** | A line sold out or was paused meanwhile. **Nothing is saved** | `{message}` |
+| **422** | Empty cart or invalid `simulate` | `{message, errors?}` |
+
+## Orders (Phase 5) — needs a token
+
+| Endpoint | Notes |
+|---|---|
+| `GET /orders?page=` | The user's orders, newest first, 10 per page: `{id, status, total, currency, created_at, items_count, titles[]}`. No keys. |
+| `GET /orders/{id}` | Full order. Another user's order → **404**. |
+
+```json
+{"data": {"id": 42, "status": "paid", "total": "18.29", "currency": "EUR",
+  "created_at": "...", "paid_at": "...",
+  "payment": {"provider": "demo", "status": "succeeded", "reference": "DEMO-PAY-…", "failure_reason": null},
+  "items": [{"id": 42, "product_title": "Minecraft", "product_slug": "minecraft-xbox-live-global", "image_url": "…",
+    "platform_name": "Xbox Live", "region_name": "Global", "seller_name": "LootLane",
+    "unit_price": "18.29", "quantity": 1, "line_total": "18.29",
+    "keys": [{"id": 123, "code": "DEMO-S65IB-KO5MC-TMJAK-MDERJ"}]}]}}
+```
+`keys` is only filled for `paid` orders. `unit_price` and the names are a snapshot taken at purchase time.

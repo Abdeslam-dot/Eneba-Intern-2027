@@ -126,3 +126,50 @@ export interface Cart {
   items: CartLine[]
   summary: { items_count: number; subtotal: Money; currency: string; can_checkout: boolean }
 }
+
+// ---- Phase 5: checkout and orders ------------------------------------------------------
+
+export type OrderStatus = 'pending' | 'paid' | 'failed'
+
+export interface DeliveredKey {
+  id: number
+  code: string
+}
+
+export interface OrderItem {
+  id: number
+  product_title: string
+  product_slug: string | null
+  image_url: string | null
+  platform_name: string
+  region_name: string
+  seller_name: string
+  unit_price: Money
+  quantity: number
+  line_total: Money
+  /** Only filled for paid orders. */
+  keys: DeliveredKey[]
+}
+
+export interface Order {
+  id: number
+  status: OrderStatus
+  total: Money
+  currency: string
+  created_at: string
+  paid_at: string | null
+  payment: { provider: string; status: 'succeeded' | 'failed'; reference: string; failure_reason: string | null } | null
+  items: OrderItem[]
+}
+
+export interface OrderSummary {
+  id: number
+  status: OrderStatus
+  total: Money
+  currency: string
+  created_at: string
+  items_count: number
+  titles: string[]
+}
+
+export type SimulatedOutcome = 'success' | 'decline'
