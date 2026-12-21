@@ -81,3 +81,23 @@ Each entry: what we decided, why, and what we gave up.
 
 ## D19. Clean JSON 404s
 - A custom exception renderer returns `{"message":"Resource not found."}` for `/api/*`. Laravel's default 404 message names internal model classes (`App\Models\Product`), which the API shouldn't reveal.
+
+## D20. Own brand ("Keyrift"), Eneba-inspired look
+- **Decision:** The UI uses Eneba's visual structure, studied on eneba.com: a vivid purple page, darker square cards, yellow call-to-action buttons, lime discounts, coloured region labels, and a bold price under a small "From". The name, logo, font (Montserrat, open licence), covers and all components are our own.
+- **Why:** The brief asks for Eneba styling but forbids copying proprietary assets and branding.
+
+## D21. Tailwind CSS v4 with design tokens
+- Colours and the font are defined once as `@theme` variables in `src/index.css`; Tailwind generates classes from them (`bg-surface`, `text-cta`…). Changing the palette means editing one file.
+
+## D22. Plain `fetch` API client instead of Axios
+- `services/apiClient.ts` is about 50 lines: base URL from `VITE_API_URL`, JSON parsing, and an `ApiError` with the status and Laravel's field errors. Axios would add a dependency for features we don't need yet. In Phase 4 the Bearer token is added in this one place.
+
+## D23. Small `useApi` hook instead of React Query
+- **Decision:** `hooks/useApi.ts` handles loading/error/data, cancels outdated requests with `AbortController` (no race conditions while typing or filtering), offers `reload()` for "Try again", and keeps `previousData` so lists dim instead of flashing to a skeleton.
+- **Why:** The app's data needs are simple, and a short hook is easier to explain line by line. **Trade-off:** there's no shared cache, so navigating back refetches. TanStack Query would be the next step for a larger app.
+
+## D24. Store filters live in the URL
+- Filters, sort, page and search text are query parameters (`/store?platform=steam&sort=price_asc&page=2`). Filtered pages can be shared and bookmarked, the Back button works, and the Store and Search pages share one `CatalogBrowser` component. All filtering and sorting is done by the backend.
+
+## D25. Placeholder covers without platform badges
+- The Phase 1 covers had the platform printed on the image, which duplicated the card's platform strip. They were regenerated as plain title art with a type label (GAME KEY / GIFT CARD / SUBSCRIPTION).

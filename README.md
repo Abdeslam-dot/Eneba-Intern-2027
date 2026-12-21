@@ -2,15 +2,17 @@
 
 Internship assignment (Eneba 2027): a digital game-key marketplace with a store, a modular homepage, typo-tolerant search, multi-seller product pages, a cart, simulated checkout with digital key delivery, and authentication.
 
-> **Status:** Phase 2 (catalog, search and homepage APIs) done. This README grows with each phase.
+> **Status:** Phase 3 done: browsable store frontend connected to the API. Sign-in, cart and checkout come next.
+
+![Homepage](docs/screenshots/home.jpg)
 
 ## Tech stack
 | Layer | Technology |
 |---|---|
-| Frontend | React + TypeScript + Vite (Tailwind CSS, React Router) |
+| Frontend | React 19 + TypeScript + Vite, Tailwind CSS 4, React Router 8 |
 | Backend | PHP 8.3, Laravel 13, REST API, Laravel Sanctum |
 | Database | MySQL 8.4 (production: TiDB Cloud Starter, MySQL-compatible) |
-| Tests | PHPUnit 12 (backend) |
+| Tests | PHPUnit 12 (backend), Vitest + React Testing Library (frontend) |
 | Hosting | Vercel (frontend), Render (backend) |
 
 ## Local setup (Windows + Laragon)
@@ -29,6 +31,27 @@ php artisan migrate:fresh --seed
 php artisan test
 php artisan serve             # http://localhost:8000
 ```
+
+```bash
+# 3. Frontend (second terminal)
+cd frontend
+copy .env.example .env        # VITE_API_URL=http://localhost:8000/api
+npm install
+npm run dev                   # http://localhost:5173
+npm test                      # unit + component tests
+npm run build                 # type-check + production build
+```
+
+## Features (so far)
+- **Homepage** built from independent backend blocks: hero carousel, best sellers, special deals, new arrivals.
+- **Store** with platform / region / category / price / in-stock filters, 5 sort orders and pagination. Everything is kept in the URL, so it can be shared and works with the Back button.
+- **Global search** in the header: instant suggestions that tolerate typos ("eldn rign" → Elden Ring), keyboard navigation, and a full results page with the same filters.
+- **Product page** comparing every seller's offer, with the best in-stock price highlighted.
+- Loading, error (with retry), empty and not-found states everywhere; responsive down to 360 px; accessible search box (ARIA combobox).
+
+| Store | Product | Mobile |
+|---|---|---|
+| ![Store](docs/screenshots/store.jpg) | ![Product](docs/screenshots/product.jpg) | ![Mobile](docs/screenshots/mobile.jpg) |
 
 ## API
 Public endpoints (see [docs/API.md](docs/API.md) for parameters and response shapes):

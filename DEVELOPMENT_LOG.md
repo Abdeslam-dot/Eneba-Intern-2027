@@ -23,3 +23,18 @@
   - `php artisan test` → **50 passed, 169 assertions** (10 Phase 1 + 40 Phase 2).
   - Mutation check: removing the "active offers only" rule made `ProductListingTest` fail (9/10), which shows the tests really detect that bug.
   - Performance: 5 SQL queries per store page of 24 products; a typo search takes about 1.4 ms on 33 products.
+
+## 2026-12-21 – Phase 3: frontend (design system, layout, homepage, store, search, product page)
+- Studied eneba.com's live homepage in the browser (colours, card structure, typography) before designing.
+- Stack added: Tailwind CSS 4, React Router 8, Montserrat (Fontsource), Vitest 5 + React Testing Library + jsdom.
+- Built: an API client, typed API contracts, the `useApi` / `useDebouncedValue` / `usePageTitle` hooks, 15 reusable components, 7 pages/routes, and a URL-driven store with filters, sorting and pagination.
+- Issues found and fixed while checking in a real browser (headless Chrome):
+  - **Mobile overflow:** the page was 453 px wide on a 390 px phone. Causes: a flex item without `min-width: 0` (search box) and `aspect-ratio` combined with `min-height` on the hero. Now 390 px on all pages.
+  - **Duplicated platform labels** on cards: the covers were regenerated (D25).
+  - **Lint (React 19 rules):** `setState` was called directly inside effects in `useApi` and `SearchBar`. Refactored to derived state and React's "adjust state during render" pattern.
+  - Investigated a filter checkbox that briefly showed its old state after a click: React Router applies navigations as a transition, so it was one frame (~50 ms) and the URL was already correct. Tried `flushSync`, saw no difference, and reverted to keep the code simple.
+- Verification (assistant's workspace, Laravel API + Vite dev server + headless Chrome):
+  - Every page loaded with **0 console errors**. Checked: two-typo search suggestions, keyboard selection, Enter → results page, combined filters (Steam + Global + €10–25 + price ascending → 7 products, all in range and sorted), Back button, pagination, empty search, unknown product, unknown route, and the mobile layout.
+  - `npm test` → **26 passed** (7 files). `tsc -b` clean, `eslint .` clean, `vite build` OK (110 kB JS gzipped).
+  - Mutation check: allowing 1-character searches made "does not search for a single character" fail, so the tests detect it.
+  - Backend: covers only; API unchanged.
