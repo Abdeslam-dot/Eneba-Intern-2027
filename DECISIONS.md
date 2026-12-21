@@ -57,3 +57,27 @@ Each entry: what we decided, why, and what we gave up.
 ## D13. Placeholder cover art
 - **Decision:** Product titles are real games and gift cards for realism, but descriptions are our own text and every image is a generated SVG (`backend/public/covers`, `backend/public/banners`).
 - **Why:** Publisher box art and Eneba's own assets are copyrighted.
+
+## D14. Search: our own scoring with an edit-distance typo fallback
+- **Decision:** `SearchService` normalises text (lowercase, no accents or punctuation) and scores every title in this order: exact match > title prefix > substring > word-by-word matching. In word-by-word matching, each query word must match a title word exactly, as a prefix, or within an edit distance (Optimal String Alignment, where swapping two neighbouring letters counts as 1 edit). Allowed typos depend on word length: 0 for ≤3 letters, 1 for 4–5, 2 for 6 or more.
+- **Typo matches are a fallback.** They're only returned when nothing matches without typos. Without this rule, "gate" would also return "Game Pass".
+- **Why not MySQL FULLTEXT or `SOUNDEX`?** FULLTEXT handles neither typos nor short words well. `SOUNDEX` only fits English pronunciation and gives poor results for game titles.
+- **Limitation:** titles are scored in PHP: about 1–2 ms for 33 products, and fine up to a few thousand. At real marketplace scale this would move to Meilisearch/OpenSearch behind the same `SearchService` interface.
+
+## D15. One query service for every product list
+- **Decision:** `ProductQueryService::cardQuery()` adds `lowest_price`, `lowest_original_price`, `offers_count` and `sold_count` as SQL subqueries. The store, search and homepage blocks all reuse it.
+- **Why:** The price rule ("cheapest active offer with an available key") is defined once. A page of 24 products costs 5 SQL queries, so there's no N+1 problem.
+- **Trade-off:** Correlated subqueries are recalculated on every request. With much more data we'd cache them or keep a denormalised `product_stats` table.
+
+## D16. Homepage = layout endpoint + one endpoint per block
+- `GET /homepage` returns which blocks to show and in which order, from the `homepage_sections` table. Each block then calls its own endpoint, which is backed by its own service.
+- **Why:** This matches the brief ("each block gets its content from its own backend service"). Blocks load independently, so a failing block doesn't break the page. Reordering or hiding a block is a database change, not a frontend deploy.
+
+## D17. `/search` (instant) vs `/products?q=` (results page)
+- The header dropdown needs a few fast results; the results page needs filters, sorting and pagination. Both use the same `SearchService`, so results are consistent.
+
+## D18. CORS allowlist from `FRONTEND_URL`
+- Only origins listed in `FRONTEND_URL` (comma-separated) may call the API from a browser. Responses never name a foreign origin, so the browser blocks other sites. `supports_credentials` is `false` because we use Bearer tokens (D4).
+
+## D19. Clean JSON 404s
+- A custom exception renderer returns `{"message":"Resource not found."}` for `/api/*`. Laravel's default 404 message names internal model classes (`App\Models\Product`), which the API shouldn't reveal.

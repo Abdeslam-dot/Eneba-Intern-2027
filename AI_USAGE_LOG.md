@@ -9,3 +9,4 @@ The assignment requires the **full** AI conversation (prompts and responses).
 ## How AI was used
 - Phase 0: environment inspection, architecture, schema and API design. All decisions were reviewed and approved by me (see DECISIONS.md).
 - Phase 1: AI wrote migrations, models, seeders and tests and ran them against MySQL in its own workspace. I re-ran them locally.
+- Phase 2: AI wrote the catalog/search/homepage API and its tests, called every endpoint over HTTP, and ran a mutation check to confirm the tests catch real bugs. I reviewed the code and re-ran the tests locally.
