@@ -6,12 +6,14 @@ use App\Enums\DigitalKeyStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Exceptions\CheckoutException;
+use App\Exceptions\KeyDeliveryException;
 use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\DigitalKey;
 use App\Models\Order;
 use App\Models\User;
 use App\Support\Money;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -74,6 +76,14 @@ class CheckoutService
 
                 if ($keys->count() < $item->quantity) {
                     throw CheckoutException::notEnoughKeys($offer->product->title, $keys->count());
+                }
+
+                // Never sell a key the buyer could not receive: check that every code can be
+                // decrypted BEFORE anything is saved (wrong APP_KEY -> roll back, not a lost sale).
+                try {
+                    $keys->each(fn (DigitalKey $key) => $key->code);
+                } catch (DecryptException $e) {
+                    throw KeyDeliveryException::unreadableKeys($e);
                 }
 
                 $keysByItem[$item->id] = $keys;

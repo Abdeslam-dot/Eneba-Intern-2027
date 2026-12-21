@@ -2,9 +2,15 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\DigitalKeyStatus;
+use App\Models\DigitalKey;
 use App\Models\Offer;
+use App\Models\Order;
 use App\Models\User;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
@@ -88,5 +94,55 @@ class CartCheckoutLifecycleTest extends TestCase
             ->assertJsonPath('message', 'Your cart is empty.');
 
         Log::shouldNotHaveReceived('error');
+    }
+
+    /** Production 2026-12-21: keys were installed with another APP_KEY -> "The MAC is invalid". */
+    private function encryptKeysWithAnotherAppKey(): string
+    {
+        $otherKey = Encrypter::generateKey('aes-256-cbc');
+        $other = new Encrypter($otherKey, 'aes-256-cbc');
+        foreach (DB::table('digital_keys')->get(['id', 'code']) as $row) {
+            DB::table('digital_keys')->where('id', $row->id)->update([
+                'code' => $other->encryptString(Crypt::decryptString($row->code)),
+            ]);
+        }
+
+        return 'base64:'.base64_encode($otherKey);
+    }
+
+    public function test_keys_encrypted_with_another_app_key_roll_back_the_checkout_instead_of_a_500(): void
+    {
+        $this->api('POST', '/api/cart/items', ['offer_id' => $this->offer->id])->assertCreated();
+        $this->encryptKeysWithAnotherAppKey();
+        Log::spy();
+
+        $this->api('POST', '/api/checkout', ['simulate' => 'success'])
+            ->assertStatus(503)
+            ->assertJsonPath('message', 'Key delivery is temporarily unavailable. You were not charged and your cart was kept. Please try again later.');
+
+        // Nothing was sold or saved, and the cart is still there for a retry.
+        $this->assertSame(0, Order::count());
+        $this->assertSame(0, DigitalKey::where('status', DigitalKeyStatus::Sold)->count());
+        $this->api('GET', '/api/cart')->assertOk()->assertJsonPath('data.items.0.product.title', 'Elden Ring');
+        // A configuration fault must be visible in the logs.
+        Log::shouldHaveReceived('error')->once();
+    }
+
+    public function test_app_previous_keys_makes_keys_from_the_old_app_key_deliverable_again(): void
+    {
+        $this->api('POST', '/api/cart/items', ['offer_id' => $this->offer->id])->assertCreated();
+        $originalCodes = DigitalKey::all()->pluck('code')->all();
+        $oldKey = $this->encryptKeysWithAnotherAppKey();
+
+        // What the Render fix does: APP_PREVIOUS_KEYS=<old key>.
+        config(['app.previous_keys' => [$oldKey]]);
+        $this->app->forgetInstance('encrypter');
+        Crypt::clearResolvedInstances();
+
+        $code = $this->api('POST', '/api/checkout', ['simulate' => 'success'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'paid')
+            ->json('data.items.0.keys.0.code');
+        $this->assertContains($code, $originalCodes);
     }
 }
