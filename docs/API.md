@@ -152,3 +152,8 @@ The server takes the items from the user's cart, re-reads prices from the databa
     "keys": [{"id": 123, "code": "DEMO-S65IB-KO5MC-TMJAK-MDERJ"}]}]}}
 ```
 `keys` is only filled for `paid` orders. `unit_price` and the names are a snapshot taken at purchase time.
+
+## Cross-cutting behaviour (Phase 6)
+- **Rate limits:** 120 requests/min per user or IP (`X-RateLimit-Limit` / `X-RateLimit-Remaining` headers), login/register 5/min, checkout 10/min. Going over returns **429**.
+- **Security headers** on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, plus `Cache-Control: no-store, private` for authenticated requests.
+- **Errors in production** (`APP_DEBUG=false`) contain only a message, never stack traces or SQL.

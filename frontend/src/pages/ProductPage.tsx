@@ -56,7 +56,7 @@ export function ProductPage() {
   if (product.error instanceof ApiError && product.error.status === 404) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-10">
-        <EmptyState title="Product not found" action={<ButtonLink to="/store">Browse the store</ButtonLink>}>
+        <EmptyState titleAs="h1" title="Product not found" action={<ButtonLink to="/store">Browse the store</ButtonLink>}>
           It may have been removed, or the link is wrong.
         </EmptyState>
       </div>

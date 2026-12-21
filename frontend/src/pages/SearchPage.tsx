@@ -12,7 +12,7 @@ export function SearchPage() {
   if (!q) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-10">
-        <EmptyState title="What are you looking for?">Type a game, gift card or subscription in the search bar above.</EmptyState>
+        <EmptyState titleAs="h1" title="What are you looking for?">Type a game, gift card or subscription in the search bar above.</EmptyState>
       </div>
     )
   }

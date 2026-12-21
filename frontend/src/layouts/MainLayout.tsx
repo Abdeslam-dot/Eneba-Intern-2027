@@ -1,6 +1,7 @@
 import { Outlet, ScrollRestoration } from 'react-router'
 import { Footer } from '../components/layout/Footer'
 import { Header } from '../components/layout/Header'
+import { SlowServerNotice } from '../components/layout/SlowServerNotice'
 
 /** Shared frame for every page: header (with global search), content, footer. */
 export function MainLayout() {
@@ -14,6 +15,7 @@ export function MainLayout() {
         <Outlet />
       </main>
       <Footer />
+      <SlowServerNotice />
       <ScrollRestoration />
     </div>
   )

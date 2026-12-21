@@ -58,3 +58,18 @@
   - **Database after the run:** the revealed key is sold to that order line and user; stock went from 5 to 4; 0 sold keys without an order line; 0 order lines holding more keys than their quantity; order line holds the price snapshot.
   - `php artisan test` → **82 passed, 327 assertions**, including the 6-process race test. `npm test` → **52 passed**. `tsc`, `eslint`, `vite build` clean.
   - **Mutation check:** without `lockForUpdate()` the race test failed 3/3 runs (6 buyers "paid" for 2 keys); with it, it passed 3/3.
+
+## 2026-12-21 – Phase 6: integration and quality
+- **Automated end-to-end tests** (Playwright, `npm run test:e2e`): 3 journeys in a real browser against the real API with an isolated database.
+  1. The full brief journey: homepage → typo search → product → best offer → guest → login → cart → demo payment → key delivered, revealed, and the same key in order details.
+  2. Decline → cart kept → retry succeeds.
+  3. Register → redirected back to the protected page → sign out → protected pages blocked.
+- **Accessibility audit** (axe-core, 12 pages): found 4 kinds of issue (missing `<h1>`, contrast 3.9:1 and 2.3:1, button names not containing their visible text, an unnamed image link). All fixed → **0 violations**.
+- **Responsive audit:** no horizontal overflow on any of the 12 pages at 360 / 768 / 1366 px.
+- **Security:** API security headers, `no-store` for personal data, a general API rate limit, and friendly messages for 5xx errors. Finding: with `APP_DEBUG=true` a database outage leaked SQL and a stack trace to the browser, so production must use `APP_DEBUG=false` (Phase 7 checklist).
+- **Robustness:** "waking up the server" notice for slow requests, route error pages, and a search box that follows the URL (it no longer keeps old text on other pages).
+- **New tests:** homepage modularity (blocks follow the backend order; one failing block doesn't break the others), store filters → API query, slow-server notice, friendly 5xx message, API security headers, rate-limit header, no internal details in production errors.
+- Verification:
+  - `php artisan test` → **86 passed, 343 assertions**; Pint style clean.
+  - `npm test` → **58 passed**; `npm run test:e2e` → **3 passed**; `tsc`, `eslint`, `vite build` clean.
+  - E2E mutation check: with checkout not emptying the cart, 2 of 3 journeys failed. The e2e run stayed inside `eneba_e2e`; the dev database was untouched.

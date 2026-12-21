@@ -33,6 +33,7 @@ export function HomePage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-12 px-4 py-6">
+      <h1 className="sr-only">Keyrift – compare sellers for game keys, gift cards and subscriptions</h1>
       {layout.data.data.map((section) =>
         section.key === 'hero' ? (
           <HeroCarousel key={section.key} endpoint={section.endpoint} />

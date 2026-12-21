@@ -49,4 +49,10 @@ describe('apiClient', () => {
 
     await expect(apiRequest('GET', '/products')).rejects.toThrow('Cannot reach the server')
   })
+
+  it('hides raw server error text behind a friendly message', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockApi({ '/products': { status: 500, body: { message: 'SQLSTATE[HY000] connection refused' } } }).fetchMock))
+
+    await expect(apiRequest('GET', '/products')).rejects.toThrow('Something went wrong on our side')
+  })
 })

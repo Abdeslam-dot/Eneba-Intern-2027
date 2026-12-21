@@ -20,7 +20,7 @@ export function OrderDetailsPage() {
   if (error instanceof ApiError && error.status === 404) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-10">
-        <EmptyState title="Order not found" action={<ButtonLink to="/orders">Back to my orders</ButtonLink>} />
+        <EmptyState titleAs="h1" title="Order not found" action={<ButtonLink to="/orders">Back to my orders</ButtonLink>} />
       </div>
     )
   }

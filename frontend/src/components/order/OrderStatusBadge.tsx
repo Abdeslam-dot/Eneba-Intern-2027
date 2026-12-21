@@ -2,7 +2,7 @@ import type { OrderStatus } from '../../types/api'
 
 const STYLES: Record<OrderStatus, { label: string; className: string }> = {
   paid: { label: 'Paid', className: 'bg-deal text-cta-ink' },
-  failed: { label: 'Payment failed', className: 'bg-danger text-white' },
+  failed: { label: 'Payment failed', className: 'bg-danger text-cta-ink' },
   pending: { label: 'Pending', className: 'bg-cta text-cta-ink' },
 }
 

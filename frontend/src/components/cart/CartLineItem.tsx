@@ -39,7 +39,8 @@ export function CartLineItem({ line, onQuantityChange, onRemove }: CartLineItemP
 
   return (
     <li className={`flex gap-4 bg-surface p-4 ${busy ? 'opacity-60' : ''}`} aria-busy={busy}>
-      <Link to={`/product/${line.product.slug}`} className="shrink-0">
+      {/* Decorative duplicate of the title link: hidden from screen readers and keyboard. */}
+      <Link to={`/product/${line.product.slug}`} className="shrink-0" aria-hidden="true" tabIndex={-1}>
         {line.product.image_url && <img src={line.product.image_url} alt="" className="h-28 w-21 object-cover" />}
       </Link>
 

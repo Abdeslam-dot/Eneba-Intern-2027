@@ -2,7 +2,7 @@
 
 Internship assignment (Eneba 2027): a digital game-key marketplace with a store, a modular homepage, typo-tolerant search, multi-seller product pages, a cart, simulated checkout with digital key delivery, and authentication.
 
-> **Status:** Phase 5 done: the full customer journey works, from search to the delivered key. Next: integration polish, then deployment.
+> **Status:** Phases 1–6 done: feature-complete and tested end to end. Next: deployment (Vercel + Render + TiDB).
 
 ![Homepage](docs/screenshots/home.jpg)
 
@@ -38,9 +38,24 @@ cd frontend
 copy .env.example .env        # VITE_API_URL=http://localhost:8000/api
 npm install
 npm run dev                   # http://localhost:5173
-npm test                      # unit + component tests
-npm run build                 # type-check + production build
 ```
+
+## Testing
+
+| Level | Command | What it covers |
+|---|---|---|
+| Backend (PHPUnit, MySQL `eneba_test`) | `cd backend && php artisan test` | 86 tests: catalog, filters, sorting, search + typo tolerance, homepage blocks, auth, rate limits, cart rules, checkout (success, decline, rollback, last key), order privacy, security headers, and a **6-process race test** proving a key is never sold twice |
+| Frontend (Vitest + Testing Library) | `cd frontend && npm test` | 58 tests: components, search box, filters, homepage modularity, auth forms, protected routes, cart, checkout states, loading/error/empty states |
+| End to end (Playwright) | `cd frontend && npm run test:e2e` | The whole customer journey in a real browser against the real API (own DB `eneba_e2e`, ports 8001/5174) |
+
+One-time setup for the end-to-end tests:
+```bash
+mysql -u root -e "CREATE DATABASE eneba_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+cd frontend
+npx playwright install chromium
+```
+
+Quality checks used during development: axe-core accessibility audit (0 violations on all 12 pages), overflow checks at 360/768/1366 px, `tsc`, ESLint, Laravel Pint.
 
 ## Features (so far)
 - **Homepage** built from independent backend blocks: hero carousel, best sellers, special deals, new arrivals.
@@ -78,6 +93,25 @@ Endpoints (see [docs/API.md](docs/API.md) for parameters, response shapes and er
 | `GET /api/cart`, `POST /api/cart/items`, `PATCH`/`DELETE /api/cart/items/{id}` | Cart (signed in) |
 | `POST /api/checkout` | Demo payment + key allocation (signed in) |
 | `GET /api/orders`, `GET /api/orders/{id}` | Order history and details with keys (signed in) |
+
+## Requirement checklist (assignment §14)
+| Requirement | Status |
+|---|---|
+| React + TypeScript frontend, Laravel backend, MySQL | ✅ |
+| Homepage blocks from their own backend services | ✅ `GET /api/homepage` + 4 block endpoints, tested |
+| Store with real products, filtering, sorting | ✅ platform, region, category, price, in-stock; 5 sorts; pagination |
+| Global search, partial matching, typo tolerance | ✅ edit-distance fallback (declared scope: up to 1–2 typos per word, see DECISIONS D14) |
+| Product details with multiple seller offers | ✅ |
+| Registration, login, protected routes and APIs | ✅ Sanctum tokens; 401 from the API, redirect in the UI |
+| Cart | ✅ server-side, prices from the database |
+| Simulated checkout, correct key allocation, no duplicates | ✅ one transaction + `FOR UPDATE`; race test with 6 processes |
+| Order history | ✅ list + details with keys |
+| Responsive design | ✅ checked at 360/768/1366 px |
+| Important automated tests pass | ✅ 86 backend + 58 frontend + 3 end-to-end |
+| README complete | ✅ (deployment URL added in Phase 7) |
+| GitHub repository accessible | ⏳ Phase 7 |
+| Public deployment works | ⏳ Phase 7 |
+| Full AI conversation history preserved | ⏳ exported at submission (see AI_USAGE_LOG.md) |
 
 ## Demo accounts (test-only)
 | Email | Password |

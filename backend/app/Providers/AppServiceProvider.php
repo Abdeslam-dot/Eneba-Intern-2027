@@ -28,6 +28,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(5)
             ->by(strtolower((string) $request->input('email')).'|'.$request->ip()));
 
+        // General API limit: 120 requests per minute per signed-in user (or per IP for guests).
+        // Generous for real use, but stops scripts from hammering the API.
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)
+            ->by($request->user()?->id ?: $request->ip()));
+
         // Password rules used by registration: at least 8 characters with letters and numbers.
         Password::defaults(fn () => Password::min(8)->letters()->numbers());
     }

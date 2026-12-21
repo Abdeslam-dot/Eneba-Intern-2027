@@ -153,3 +153,28 @@ Each entry: what we decided, why, and what we gave up.
 
 ## D35. Ownership checks via scoped queries instead of Policies
 - Cart items and orders are fetched *through the current user* (`$user->orders()->findOrFail($id)`). This makes it impossible to forget an authorization check and returns 404 rather than 403. A Laravel Policy would be the next step if there were roles (e.g. an admin who may see all orders).
+
+## D36. End-to-end tests isolated from the developer's data
+- Playwright (`frontend/e2e`) drives a real browser against the real API. It runs on its own ports (API 8001, web 5174) and its **own database** (`eneba_e2e`), which `global-setup.ts` resets and seeds before every run.
+- The API is started with PHP's built-in server and Laravel's router script, not `php artisan serve`: the `serve` command deliberately strips environment variables such as `DB_DATABASE` from its child process.
+- Verified: the e2e user exists only in `eneba_e2e`, and breaking "empty the cart after payment" makes 2 of the 3 journeys fail.
+
+## D37. Security headers and a general rate limit on the API
+- `SecurityHeaders` middleware adds `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a deny-all CSP (the API only serves JSON), `Permissions-Policy`, HSTS over HTTPS, and `Cache-Control: no-store` on authenticated responses (carts, orders and keys must not be cached).
+- Rate limit `api`: 120 requests per minute per user (or IP for guests), on top of the stricter login (5/min) and checkout (10/min) limits.
+- **Production requires `APP_DEBUG=false`.** During testing, a database outage with debug on sent SQL and a stack trace to the browser. The frontend now also replaces any 5xx message with a generic one.
+
+## D38. Accessibility checked with axe-core
+- All 12 pages (signed out and signed in) were audited with axe-core: **0 violations**. Fixes made:
+  - a `<h1>` on every page
+  - text colours meeting WCAG AA contrast, chosen by calculating the ratios
+  - button names that contain their visible text (WCAG 2.5.3, "Add to cart – Seller offer")
+  - a decorative duplicate image link removed from the tab order
+  - dark text on the red "Payment failed" badge
+- Already in place: the search box is an ARIA combobox with keyboard navigation, form errors are linked with `aria-describedby`, status messages use `role="status"`/`alert`, and there's a skip link.
+
+## D39. Explaining free-hosting cold starts
+- The API client counts requests pending for more than 3 s, and a `SlowServerNotice` says the demo server is waking up (Render's free tier sleeps after 15 minutes). Evaluators see an explanation instead of what looks like a broken page.
+
+## D40. Crash safety in the UI
+- React Router `errorElement`s show a "Something went wrong / Reload" page if a page throws while rendering, instead of a blank screen, and keep the header and footer when only one page fails.

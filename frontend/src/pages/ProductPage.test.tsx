@@ -41,7 +41,7 @@ describe('ProductPage', () => {
     expect(within(offers[0]).getByText('Best price')).toBeInTheDocument()
     expect(within(offers[1]).queryByText('Best price')).not.toBeInTheDocument()
     expect(within(offers[2]).getByText('Sold out')).toBeInTheDocument()
-    expect(within(offers[2]).getByRole('button', { name: /Add LootLane offer to cart/ })).toBeDisabled()
+    expect(within(offers[2]).getByRole('button', { name: /Add to cart – LootLane/ })).toBeDisabled()
   })
 
   it('shows a friendly page for an unknown product', async () => {
@@ -61,7 +61,7 @@ describe('ProductPage', () => {
     )
     renderAt('x')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Server Error')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong on our side')
 
     fail = false
     screen.getByRole('button', { name: 'Try again' }).click()
@@ -73,7 +73,7 @@ describe('ProductPage', () => {
     vi.stubGlobal('fetch', vi.fn(mockApi(catalogRoutes).fetchMock))
     renderAt('elden-ring-steam-global')
 
-    await userEvent.click(await screen.findByRole('button', { name: /Add PixelVault offer to cart/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Add to cart – PixelVault/ }))
 
     expect(screen.getByTestId('url')).toHaveTextContent('/login')
   })
@@ -88,7 +88,7 @@ describe('ProductPage', () => {
     vi.stubGlobal('fetch', vi.fn(api.fetchMock))
     renderAt('elden-ring-steam-global', true)
 
-    await userEvent.click(await screen.findByRole('button', { name: /Add PixelVault offer to cart/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Add to cart – PixelVault/ }))
 
     expect(await screen.findByText("Added PixelVault's offer to your cart.")).toBeInTheDocument()
     // Only the offer id and quantity are sent; never a price.
@@ -110,7 +110,7 @@ describe('ProductPage', () => {
     )
     renderAt('elden-ring-steam-global', true)
 
-    await userEvent.click(await screen.findByRole('button', { name: /Add PixelVault offer to cart/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Add to cart – PixelVault/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Only 2 keys left for this offer.')
   })

@@ -61,6 +61,29 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler
 }
 
+// ---- slow-request tracking (free hosting "cold start") --------------------------------
+// The free backend host sleeps after inactivity and needs ~1 minute to wake up. Requests
+// that take longer than SLOW_AFTER_MS are counted, so the UI can explain the wait.
+
+const SLOW_AFTER_MS = 3000
+let slowRequests = 0
+const slowListeners = new Set<() => void>()
+
+function setSlowRequests(count: number) {
+  slowRequests = count
+  slowListeners.forEach((listener) => listener())
+}
+
+/** For React's useSyncExternalStore: subscribe to changes of the slow-request count. */
+export function subscribeToSlowRequests(listener: () => void): () => void {
+  slowListeners.add(listener)
+  return () => slowListeners.delete(listener)
+}
+
+export function getSlowRequestCount(): number {
+  return slowRequests
+}
+
 // ---- requests --------------------------------------------------------------------------
 
 export type QueryValue = string | number | boolean | null | undefined | (string | number)[]
@@ -97,6 +120,11 @@ export async function apiRequest<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`
 
   let response: Response
+  let countedAsSlow = false
+  const slowTimer = setTimeout(() => {
+    countedAsSlow = true
+    setSlowRequests(slowRequests + 1)
+  }, SLOW_AFTER_MS)
   try {
     response = await fetch(url, {
       method,
@@ -108,6 +136,9 @@ export async function apiRequest<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     // Network failure, server down, or CORS refusal: fetch() rejects without a response.
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
+  } finally {
+    clearTimeout(slowTimer)
+    if (countedAsSlow) setSlowRequests(slowRequests - 1)
   }
 
   if (response.status === 204) return undefined as T
@@ -117,6 +148,8 @@ export async function apiRequest<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     const payload = (body ?? {}) as { message?: string; errors?: Record<string, string[]> }
     if (response.status === 401 && sentToken) onUnauthorized?.()
     if (response.status === 429) throw new ApiError(429, 'Too many attempts. Please wait a minute and try again.')
+    // Never show raw server error text (it can contain technical details) to customers.
+    if (response.status >= 500) throw new ApiError(response.status, 'Something went wrong on our side. Please try again in a moment.')
     throw new ApiError(response.status, payload.message ?? `Request failed (${response.status}).`, payload.errors ?? {}, body)
   }
 

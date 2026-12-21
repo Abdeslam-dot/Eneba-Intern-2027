@@ -43,7 +43,7 @@ export function OfferCard({ offer, isBestPrice, onAddToCart, adding = false }: O
         className="w-full sm:w-auto"
         disabled={!offer.in_stock || !onAddToCart || adding}
         onClick={() => onAddToCart?.(offer)}
-        aria-label={`Add ${offer.seller.name} offer to cart`}
+        aria-label={`Add to cart – ${offer.seller.name} offer`} // visible text first (WCAG 2.5.3)
       >
         {adding ? 'Adding…' : 'Add to cart'}
       </Button>

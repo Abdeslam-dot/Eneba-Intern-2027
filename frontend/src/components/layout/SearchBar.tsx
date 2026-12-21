@@ -41,10 +41,12 @@ export function SearchBar() {
 
   // Close the list after any navigation. React's recommended pattern for "reset state when
   // something changes": compare during render instead of using an effect.
+  // The box also follows the URL: on /search it shows the current query, elsewhere it is cleared.
   const [lastLocationKey, setLastLocationKey] = useState(location.key)
   if (location.key !== lastLocationKey) {
     setLastLocationKey(location.key)
     setOpen(false)
+    setText(location.pathname === '/search' ? (new URLSearchParams(location.search).get('q') ?? '') : '')
   }
 
   const goToResults = () => {
