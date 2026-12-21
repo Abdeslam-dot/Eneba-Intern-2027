@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Link } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ProtectedRoute } from '../components/auth/ProtectedRoute'
 import type { Order } from '../types/api'
@@ -113,5 +114,41 @@ describe('Checkout', () => {
 
     expect(await screen.findByText('Nothing to check out')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Pay/ })).not.toBeInTheDocument()
+  })
+
+  // Production bug: the page kept an old copy of the cart (Elden Ring) after the server cart
+  // had been emptied elsewhere, so checkout showed an item and the payment then failed.
+  it('re-reads the cart from the server when checkout opens instead of trusting an old copy', async () => {
+    let serverCart = makeCart([{}]) // what the app loaded at sign-in
+    const api = mockApi({ '/user': { data: demoUser }, 'GET /cart': () => ({ data: serverCart }) })
+    vi.stubGlobal('fetch', vi.fn(api.fetchMock))
+    renderApp({ signedIn: true, initialEntry: '/', routes: { '/': <Link to="/checkout">Go to checkout</Link>, ...routes } })
+    await vi.waitFor(() => expect(api.calls.filter((c) => c === '/cart')).toHaveLength(1))
+
+    serverCart = makeCart() // emptied in another tab / device
+    await userEvent.click(screen.getByRole('link', { name: 'Go to checkout' }))
+
+    expect(await screen.findByText('Nothing to check out')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pay/ })).not.toBeInTheDocument()
+    expect(api.calls.filter((c) => c === '/cart')).toHaveLength(2)
+  })
+
+  it('reloads the server cart when checkout is refused because the cart is empty (422)', async () => {
+    let serverCart = makeCart([{}])
+    const api = mockApi({
+      '/user': { data: demoUser },
+      'GET /cart': () => ({ data: serverCart }),
+      'POST /checkout': () => {
+        serverCart = makeCart()
+        return { status: 422, body: { message: 'Your cart is empty.' } }
+      },
+    })
+    vi.stubGlobal('fetch', vi.fn(api.fetchMock))
+    renderApp({ signedIn: true, initialEntry: '/checkout', routes })
+
+    await userEvent.click(await screen.findByRole('button', { name: /Pay/ }))
+
+    expect(await screen.findByText('Nothing to check out')).toBeInTheDocument()
+    expect(screen.queryByText('Elden Ring')).not.toBeInTheDocument()
   })
 })

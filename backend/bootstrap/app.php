@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\CheckoutException;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,6 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // A refused checkout (empty cart, sold out, offer removed) is an expected business
+        // answer (422/409), not a server fault: don't log it as an ERROR.
+        $exceptions->dontReport([CheckoutException::class]);
 
         // Unknown URL or missing record under /api: return a clean JSON 404 instead of
         // Laravel's default message, which would reveal internal model class names.

@@ -1,0 +1,92 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Models\Offer;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
+use Tests\TestCase;
+
+/**
+ * The whole cart journey through the real HTTP API with a real Sanctum token (no
+ * actingAs shortcut): login -> add -> read back -> demo checkout. Guards the production
+ * report where the page showed an item that the server cart did not contain.
+ */
+class CartCheckoutLifecycleTest extends TestCase
+{
+    use CatalogTestHelpers, RefreshDatabase;
+
+    private string $token;
+
+    private Offer $offer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        User::factory()->create(['email' => 'buyer@example.test', 'password' => 'Secret12345!']);
+        $this->token = $this->postJson('/api/login', ['email' => 'buyer@example.test', 'password' => 'Secret12345!'])
+            ->assertOk()->json('data.token');
+        $this->offer = $this->productWithOffer('Elden Ring', '36.79', stock: 3)->offers()->first();
+    }
+
+    private function api(string $method, string $uri, array $data = [])
+    {
+        return $this->withToken($this->token)->json($method, $uri, $data);
+    }
+
+    public function test_an_added_item_is_saved_and_returned_by_get_cart(): void
+    {
+        $this->api('POST', '/api/cart/items', ['offer_id' => $this->offer->id])
+            ->assertCreated()
+            ->assertJsonPath('data.items.0.offer.id', $this->offer->id)
+            ->assertJsonPath('data.summary.subtotal', '36.79');
+
+        // A separate request must read the same persisted cart (forget any per-request auth state).
+        $this->app['auth']->forgetGuards();
+        $this->api('GET', '/api/cart')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.product.title', 'Elden Ring')
+            ->assertJsonPath('data.items.0.quantity', 1)
+            ->assertJsonPath('data.summary.items_count', 1)
+            ->assertJsonPath('data.summary.can_checkout', true);
+
+        $this->assertDatabaseHas('cart_items', ['offer_id' => $this->offer->id, 'quantity' => 1]);
+    }
+
+    public function test_successful_demo_checkout_uses_the_persisted_cart_and_empties_it(): void
+    {
+        $this->api('POST', '/api/cart/items', ['offer_id' => $this->offer->id])->assertCreated();
+
+        $this->api('POST', '/api/checkout', ['simulate' => 'success'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'paid')
+            ->assertJsonPath('data.total', '36.79')
+            ->assertJsonPath('data.items.0.product_title', 'Elden Ring')
+            ->assertJsonCount(1, 'data.items.0.keys');
+
+        $this->api('GET', '/api/cart')->assertOk()->assertJsonCount(0, 'data.items');
+    }
+
+    public function test_declined_demo_checkout_keeps_the_cart(): void
+    {
+        $this->api('POST', '/api/cart/items', ['offer_id' => $this->offer->id])->assertCreated();
+
+        $this->api('POST', '/api/checkout', ['simulate' => 'decline'])
+            ->assertStatus(402)
+            ->assertJsonPath('data.status', 'failed');
+
+        $this->api('GET', '/api/cart')->assertOk()->assertJsonPath('data.items.0.product.title', 'Elden Ring');
+    }
+
+    public function test_empty_cart_checkout_is_a_422_and_not_logged_as_a_server_error(): void
+    {
+        Log::spy();
+
+        $this->api('POST', '/api/checkout', ['simulate' => 'success'])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Your cart is empty.');
+
+        Log::shouldNotHaveReceived('error');
+    }
+}

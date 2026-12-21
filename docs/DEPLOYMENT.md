@@ -39,7 +39,7 @@ Browser ──HTTPS──▶ Vercel (React)
 1. Create a **TiDB Cloud Starter** cluster. Choose a region close to Render's, e.g. AWS Frankfurt for Render's Frankfurt region.
 2. In the cluster's **Connect** dialog, choose a general MySQL client and generate a password. Note the **host** (`gateway01.<region>.prod.aws.tidbcloud.com`), **port** `4000`, and **user** (it has a prefix, e.g. `4Xyz….root`).
 3. Render's free tier has no fixed outbound IP. If TiDB asks which networks may connect, allow public access (TLS + password still protect it).
-4. In TiDB's **SQL Editor**: `CREATE DATABASE eneba;`
+4. In TiDB's **SQL Editor**: `CREATE DATABASE eneba_marketplace;` (skip if it already exists)
 
 ## 2. Render web service
 
@@ -68,7 +68,7 @@ Set these in the service's **Environment** tab. Don't commit them anywhere.
 | `TRUSTED_PROXIES` | `*` | Render terminates HTTPS. Needed for `https://` image URLs, HSTS and real client IPs |
 | `DB_HOST` | `gateway01.eu-central-1.prod.aws.tidbcloud.com` | From TiDB's Connect dialog |
 | `DB_PORT` | `4000` | |
-| `DB_DATABASE` | `eneba` | |
+| `DB_DATABASE` | `eneba_marketplace` | |
 | `DB_USERNAME` | `<prefix>.root` | |
 | `DB_PASSWORD` | `…` | **Secret** |
 
@@ -109,7 +109,7 @@ APP_KEY=base64:...        # EXACTLY the same value as on Render
 DB_CONNECTION=mysql
 DB_HOST=gateway01.<region>.prod.aws.tidbcloud.com
 DB_PORT=4000
-DB_DATABASE=eneba
+DB_DATABASE=eneba_marketplace
 DB_USERNAME=<prefix>.root
 DB_PASSWORD=...
 MYSQL_ATTR_SSL_CA="C:/Users/abdoa/Desktop/Eneba Intern/backend/docker/certs/isrgrootx1.pem"

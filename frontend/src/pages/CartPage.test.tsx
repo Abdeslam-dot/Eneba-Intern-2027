@@ -63,4 +63,18 @@ describe('CartPage', () => {
 
     expect(await screen.findByTestId('url')).toHaveTextContent('/login')
   })
+
+  it('re-reads the server cart when the browser tab becomes visible again', async () => {
+    let serverCart = makeCart([{}])
+    vi.stubGlobal('fetch', vi.fn(mockApi({ '/user': { data: demoUser }, 'GET /cart': () => ({ data: serverCart }) }).fetchMock))
+    renderApp({ signedIn: true, initialEntry: '/cart', routes: cartRoute })
+    expect(await screen.findByText('Elden Ring')).toBeInTheDocument()
+
+    serverCart = makeCart() // e.g. the order was paid in another tab
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    expect(await screen.findByText('Your cart is empty')).toBeInTheDocument()
+    expect(screen.queryByText('Elden Ring')).not.toBeInTheDocument()
+  })
 })

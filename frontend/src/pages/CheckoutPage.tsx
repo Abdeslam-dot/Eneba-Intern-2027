@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Button, ButtonLink } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -17,11 +17,24 @@ import { formatPrice } from '../utils/format'
  */
 export function CheckoutPage() {
   usePageTitle('Checkout')
-  const { cart, loading, error, refresh } = useCart()
+  const { cart, loading, error, refresh, reload } = useCart()
   const navigate = useNavigate()
   const [outcome, setOutcome] = useState<SimulatedOutcome>('success')
   const [submitting, setSubmitting] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // Never show (or pay for) a cart copy that may be out of date: re-read it from the server
+  // every time checkout opens. Paying stays disabled until the fresh cart has arrived.
+  const [synced, setSynced] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void reload().finally(() => {
+      if (active) setSynced(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [reload])
 
   if (error) {
     return (
@@ -30,7 +43,7 @@ export function CheckoutPage() {
       </div>
     )
   }
-  if (loading || !cart) return <LoadingIndicator label="Loading your order…" />
+  if (loading || !synced || !cart) return <LoadingIndicator label="Loading your order…" />
 
   if (cart.items.length === 0) {
     return (
@@ -59,8 +72,9 @@ export function CheckoutPage() {
           return
         }
       }
-      // 409: sold out meanwhile / offer removed -> reload the cart so the issue is visible.
-      if (err instanceof ApiError && err.status === 409) refresh()
+      // Refused (409 sold out / offer removed, 422 cart empty, ...): the server cart differs
+      // from what is shown, so reload it and show the server's version.
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) refresh()
       setProblem((err as Error).message)
       setSubmitting(false)
     }

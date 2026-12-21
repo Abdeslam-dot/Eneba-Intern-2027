@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { CartLineItem } from '../components/cart/CartLineItem'
 import { ButtonLink } from '../components/ui/Button'
@@ -10,9 +11,14 @@ import { formatPrice, pluralize } from '../utils/format'
 
 export function CartPage() {
   usePageTitle('Your cart')
-  const { cart, loading, error, refresh, updateQuantity, removeItem } = useCart()
+  const { cart, loading, error, refresh, reload, updateQuantity, removeItem } = useCart()
   const location = useLocation()
   const notice = (location.state as { notice?: string } | null)?.notice
+
+  // The cart may have changed elsewhere (another tab or device): show the server's version.
+  useEffect(() => {
+    void reload()
+  }, [reload])
 
   if (error) {
     return (
